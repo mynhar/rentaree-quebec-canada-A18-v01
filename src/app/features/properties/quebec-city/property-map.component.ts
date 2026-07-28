@@ -15,9 +15,10 @@ import { PropertyCard } from '../property.service';
 import { DEFAULT_MAP_CENTER } from '../../../core/config/constants';
 import { formatCAD } from '../../../core/util/format';
 
-// Estilo vectorial gratuito y sin API key (claro, minimalista).
-// Alternativa de producción: MapTiler "positron" con tu propia key.
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+// Estilo vectorial gratuito y sin API key (color completo: agua, parques,
+// vías por tipo y edificios en 3D al acercar).
+// Alternativa de producción: MapTiler con tu propia key.
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
 @Component({
   selector: 'app-property-map',
