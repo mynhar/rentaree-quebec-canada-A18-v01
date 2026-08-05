@@ -45,7 +45,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
             @if (scanRequested()) { {{ t('property.form.success.scanRequested') }} }
           </p>
           @if (photoError()) {
-            <p class="msg msg--error">{{ t('property.form.photoError') }}</p>
+            <p class="msg msg--error" role="alert">{{ t('property.form.photoError') }}</p>
           }
           <div class="row">
             <a routerLink="/quebec-city" class="btn btn--primary">
@@ -72,12 +72,12 @@ import { TranslocoDirective } from '@jsverse/transloco';
               </div>
               <div class="grid2">
                 <div class="field">
-                  <label for="ex">{{ t('property.form.state.expediente') }}</label>
+                  <label class="field__label" for="ex">{{ t('property.form.state.expediente') }}</label>
                   <input id="ex" class="input mono" [value]="expediente() ?? '—'" readonly />
-                  <small class="note">{{ t('property.form.state.expedienteNote') }}</small>
+                  <small class="field__hint">{{ t('property.form.state.expedienteNote') }}</small>
                 </div>
                 <div class="field">
-                  <label for="st-status">{{ t('property.form.state.status') }}</label>
+                  <label class="field__label" for="st-status">{{ t('property.form.state.status') }}</label>
                   <select id="st-status" class="input" formControlName="status">
                     @for (s of statuses; track s) {
                       <option [value]="s">{{ t('property.status.' + s) }}</option>
@@ -99,26 +99,47 @@ import { TranslocoDirective } from '@jsverse/transloco';
             </div>
             <div class="grid2">
               <div class="field">
-                <label for="cf">{{ t('property.form.fields.firstName') }} <i>*</i></label>
-                <input id="cf" class="input" formControlName="contact_first_name"
-                  [class.is-invalid]="bad('contact_first_name')" />
+                <label class="field__label" for="cf">
+                  {{ t('property.form.fields.firstName') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="cf" class="input" formControlName="contact_first_name" required
+                  [class.is-invalid]="bad('contact_first_name')"
+                  [attr.aria-invalid]="bad('contact_first_name') || null"
+                  [attr.aria-describedby]="bad('contact_first_name') ? 'cf-e' : null" />
+                @if (errorFor('contact_first_name'); as e) {
+                  <p class="field__error" id="cf-e">{{ t(e) }}</p>
+                }
               </div>
               <div class="field">
-                <label for="cl">{{ t('property.form.fields.lastName') }} <i>*</i></label>
-                <input id="cl" class="input" formControlName="contact_last_name"
-                  [class.is-invalid]="bad('contact_last_name')" />
+                <label class="field__label" for="cl">
+                  {{ t('property.form.fields.lastName') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="cl" class="input" formControlName="contact_last_name" required
+                  [class.is-invalid]="bad('contact_last_name')"
+                  [attr.aria-invalid]="bad('contact_last_name') || null"
+                  [attr.aria-describedby]="bad('contact_last_name') ? 'cl-e' : null" />
+                @if (errorFor('contact_last_name'); as e) {
+                  <p class="field__error" id="cl-e">{{ t(e) }}</p>
+                }
               </div>
             </div>
             <div class="grid2">
               <div class="field">
-                <label for="cp">{{ t('property.form.fields.phone') }} <i>*</i></label>
-                <input id="cp" class="input" type="tel" placeholder="(514) 555-0142"
-                  formControlName="contact_phone" [class.is-invalid]="bad('contact_phone')" />
+                <label class="field__label" for="cp">
+                  {{ t('property.form.fields.phone') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="cp" class="input" type="tel" placeholder="(514) 555-0142" required
+                  formControlName="contact_phone" [class.is-invalid]="bad('contact_phone')"
+                  [attr.aria-invalid]="bad('contact_phone') || null"
+                  [attr.aria-describedby]="bad('contact_phone') ? 'cp-e' : null" />
+                @if (errorFor('contact_phone'); as e) {
+                  <p class="field__error" id="cp-e">{{ t(e) }}</p>
+                }
               </div>
               <div class="field">
-                <label for="ce">{{ t('property.form.fields.email') }}</label>
+                <label class="field__label" for="ce">{{ t('property.form.fields.email') }}</label>
                 <input id="ce" class="input" formControlName="contact_email" readonly />
-                <small class="note">{{ t('property.form.contact.emailNote') }}</small>
+                <small class="field__hint">{{ t('property.form.contact.emailNote') }}</small>
               </div>
             </div>
           </section>
@@ -129,7 +150,8 @@ import { TranslocoDirective } from '@jsverse/transloco';
             <div class="chips">
               @for (type of types; track type.value) {
                 <button type="button" class="chip"
-                  [class.on]="form.value.property_type === type.value"
+                  [class.is-on]="form.value.property_type === type.value"
+                  [attr.aria-pressed]="form.value.property_type === type.value"
                   (click)="form.patchValue({ property_type: type.value })">
                   {{ t(type.labelKey) }}
                 </button>
@@ -144,31 +166,41 @@ import { TranslocoDirective } from '@jsverse/transloco';
               <p>{{ t('property.form.details.lead') }}</p>
             </div>
             <div class="field">
-              <label for="ti">{{ t('property.form.fields.title') }}</label>
+              <label class="field__label" for="ti">{{ t('property.form.fields.title') }}</label>
               <input id="ti" class="input" [placeholder]="t('property.form.fields.titlePlaceholder')"
                 formControlName="title" />
             </div>
             <div class="grid4">
               <div class="field">
-                <label for="pr">{{ t('property.form.fields.price') }} <i>*</i></label>
-                <input id="pr" class="input" type="number" min="0" formControlName="price"
-                  [class.is-invalid]="bad('price')" />
+                <label class="field__label" for="pr">
+                  {{ t('property.form.fields.price') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="pr" class="input" type="number" min="0" formControlName="price" required
+                  [class.is-invalid]="bad('price')"
+                  [attr.aria-invalid]="bad('price') || null"
+                  [attr.aria-describedby]="bad('price') ? 'pr-e' : null" />
+                @if (errorFor('price'); as e) {
+                  <p class="field__error" id="pr-e">{{ t(e) }}</p>
+                }
               </div>
               <div class="field">
-                <label for="be">{{ t('property.form.fields.bedrooms') }}</label>
+                <label class="field__label" for="be">{{ t('property.form.fields.bedrooms') }}</label>
                 <input id="be" class="input" type="number" min="0" formControlName="bedrooms" />
               </div>
               <div class="field">
-                <label for="ba">{{ t('property.form.fields.bathrooms') }}</label>
+                <label class="field__label" for="ba">{{ t('property.form.fields.bathrooms') }}</label>
                 <input id="ba" class="input" type="number" min="0" step="0.5" formControlName="bathrooms" />
               </div>
               <div class="field">
-                <label for="ar">{{ t('property.form.fields.area') }}</label>
+                <label class="field__label" for="ar">{{ t('property.form.fields.area') }}</label>
                 <input id="ar" class="input" type="number" min="0" formControlName="area" />
+                <!-- La superficie la recalcula el escáner como suma de las
+                     habitaciones medidas; aquí es solo un valor provisional. -->
+                <small class="field__hint">{{ t('property.form.fields.areaNote') }}</small>
               </div>
             </div>
             <div class="field">
-              <label for="de">{{ t('property.form.fields.description') }}</label>
+              <label class="field__label" for="de">{{ t('property.form.fields.description') }}</label>
               <textarea id="de" class="input" rows="3" formControlName="description"></textarea>
             </div>
           </section>
@@ -181,37 +213,61 @@ import { TranslocoDirective } from '@jsverse/transloco';
             </div>
             <div class="grid-addr">
               <div class="field">
-                <label for="un">{{ t('property.form.fields.unit') }}</label>
+                <label class="field__label" for="un">{{ t('property.form.fields.unit') }}</label>
                 <input id="un" class="input" placeholder="5" formControlName="unit_number" />
-                <small class="note">{{ t('property.form.fields.unitNote') }}</small>
+                <small class="field__hint">{{ t('property.form.fields.unitNote') }}</small>
               </div>
               <div class="field">
-                <label for="st">{{ t('property.form.fields.street') }} <i>*</i></label>
-                <input id="st" class="input" placeholder="1240 Rue Rachel E"
-                  formControlName="street" [class.is-invalid]="bad('street')" />
+                <label class="field__label" for="st">
+                  {{ t('property.form.fields.street') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="st" class="input" placeholder="1240 Rue Rachel E" required
+                  formControlName="street" [class.is-invalid]="bad('street')"
+                  [attr.aria-invalid]="bad('street') || null"
+                  [attr.aria-describedby]="bad('street') ? 'st-e' : null" />
+                @if (errorFor('street'); as e) {
+                  <p class="field__error" id="st-e">{{ t(e) }}</p>
+                }
               </div>
             </div>
             <div class="grid3">
               <div class="field">
-                <label for="ci">{{ t('property.form.fields.city') }} <i>*</i></label>
-                <input id="ci" class="input" formControlName="city" [class.is-invalid]="bad('city')" />
+                <label class="field__label" for="ci">
+                  {{ t('property.form.fields.city') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="ci" class="input" formControlName="city" required
+                  [class.is-invalid]="bad('city')"
+                  [attr.aria-invalid]="bad('city') || null"
+                  [attr.aria-describedby]="bad('city') ? 'ci-e' : null" />
+                @if (errorFor('city'); as e) {
+                  <p class="field__error" id="ci-e">{{ t(e) }}</p>
+                }
               </div>
               <div class="field">
-                <label for="pv">{{ t('property.form.fields.province') }} <i>*</i></label>
-                <select id="pv" class="input" formControlName="province">
+                <label class="field__label" for="pv">
+                  {{ t('property.form.fields.province') }}<i aria-hidden="true">*</i>
+                </label>
+                <select id="pv" class="input" formControlName="province" required>
                   @for (p of provinces; track p.code) {
                     <option [value]="p.code">{{ p.code }} — {{ t(p.labelKey) }}</option>
                   }
                 </select>
               </div>
               <div class="field">
-                <label for="pc">{{ t('property.form.fields.postalCode') }} <i>*</i></label>
-                <input id="pc" class="input" placeholder="H2J 2J5" formControlName="postal_code"
-                  [class.is-invalid]="bad('postal_code')" />
+                <label class="field__label" for="pc">
+                  {{ t('property.form.fields.postalCode') }}<i aria-hidden="true">*</i>
+                </label>
+                <input id="pc" class="input" placeholder="H2J 2J5" formControlName="postal_code" required
+                  autocomplete="postal-code" [class.is-invalid]="bad('postal_code')"
+                  [attr.aria-invalid]="bad('postal_code') || null"
+                  [attr.aria-describedby]="bad('postal_code') ? 'pc-e' : null" />
+                @if (errorFor('postal_code'); as e) {
+                  <p class="field__error" id="pc-e">{{ t(e) }}</p>
+                }
               </div>
             </div>
             <div class="field">
-              <label for="nb">{{ t('property.form.fields.neighbourhood') }}</label>
+              <label class="field__label" for="nb">{{ t('property.form.fields.neighbourhood') }}</label>
               <input id="nb" class="input" placeholder="Le Plateau-Mont-Royal" formControlName="neighbourhood" />
             </div>
           </section>
@@ -224,20 +280,23 @@ import { TranslocoDirective } from '@jsverse/transloco';
             </div>
             <div class="gps">
               <div class="field">
-                <label for="la">{{ t('property.form.fields.latitude') }}</label>
+                <label class="field__label" for="la">{{ t('property.form.fields.latitude') }}</label>
                 <input id="la" class="input mono" type="number" step="any" formControlName="latitude" />
               </div>
               <div class="field">
-                <label for="lo">{{ t('property.form.fields.longitude') }}</label>
+                <label class="field__label" for="lo">{{ t('property.form.fields.longitude') }}</label>
                 <input id="lo" class="input mono" type="number" step="any" formControlName="longitude" />
               </div>
               <button type="button" class="btn btn--ghost" (click)="locate()" [disabled]="geocoding()">
                 {{ geocoding() ? t('property.form.gps.locating') : t('property.form.gps.locate') }}
               </button>
             </div>
-            @if (geoMsg(); as g) {
-              <p class="note note--geo">{{ t(g.key, g.params) }}</p>
-            }
+            <!-- La región viva existe siempre, aunque esté vacía: si se creara con
+                 el mensaje, el lector de pantalla no lo anunciaría. El resultado
+                 tarda ~1 s (Nominatim), y role=status no roba el foco. -->
+            <p class="geo" role="status">
+              @if (geoMsg(); as g) { {{ t(g.key, g.params) }} }
+            </p>
           </section>
 
           <!-- Fotos -->
@@ -266,11 +325,20 @@ import { TranslocoDirective } from '@jsverse/transloco';
             </section>
           }
 
-          @if (errorKey(); as key) {
-            <p class="msg msg--error">{{ t(key) }}</p>
-          } @else if (errorText()) {
-            <p class="msg msg--error">{{ errorText() }}</p>
-          }
+          <!-- Igual que arriba: el contenedor con role=alert vive siempre en el
+               DOM. Aparece al pulsar «guardar», con el foco todavía en el botón,
+               así que tiene que anunciarse solo. -->
+          <div role="alert">
+            @if (errorKey() || errorText(); as _) {
+              <p class="msg msg--error">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" />
+                </svg>
+                @if (errorKey(); as key) { {{ t(key) }} } @else { {{ errorText() }} }
+              </p>
+            }
+          </div>
 
           <div class="actions">
             <button class="btn btn--primary" type="submit" [disabled]="busy()">
@@ -296,24 +364,34 @@ import { TranslocoDirective } from '@jsverse/transloco';
     </ng-container>
   `,
   styles: [`
+    /* Formulario largo: la única jerarquía que necesita es "bloque tras bloque".
+       Todo lo demás (.field, .input, .chip, .btn) son primitivas de styles.css. */
     :host { display: block; min-height: 100dvh; }
-    .wrap { max-width: 720px; margin: 0 auto; padding: var(--space-2xl) var(--space-lg) var(--space-4xl); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: var(--space-2xl) var(--page-gutter) var(--space-4xl); }
     h1 { font-size: var(--text-3xl); margin-bottom: 6px; }
     .lead { color: var(--ink-2); font-size: var(--text-base); margin: 0 0 var(--space-sm); }
+    .state { color: var(--ink-3); padding: var(--space-3xl) 0; text-align: center; }
 
-    .block { border-top: 1px solid var(--line); padding-top: var(--space-lg); margin-top: var(--space-xl); }
-    .block__head { margin-bottom: var(--space-md); }
-    .block__head h2 { font-size: var(--text-xl); }
+    /* Cada bloque es una tarjeta: separa las seis decisiones del alta en vez de
+       presentarlas como una sola pared de campos. */
+    .block {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+    .block__head { margin-bottom: var(--space-lg); }
+    .block__head h2 { font-size: var(--text-lg); letter-spacing: -0.01em; }
     .block__head p { margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-3); }
 
     .field { margin-bottom: var(--space-md); }
-    .field label { display: block; margin-bottom: 6px; font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); }
-    .field label i { color: var(--accent); font-style: normal; }
-    .note { display: block; margin-top: 5px; font-size: var(--text-xs); color: var(--ink-3); }
-    .note--geo { color: var(--ink-2); }
+    .field__label i { color: var(--danger); font-style: normal; margin-left: 3px; }
+    .geo { margin: var(--space-sm) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+    .geo:empty { display: none; }   /* la región viva vacía no debe dejar hueco */
     .mono { font-family: var(--font-mono); }
     textarea.input { resize: vertical; }
-    select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+    select.input { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%); background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
     input[readonly] { background: var(--surface-2); color: var(--ink-3); }
 
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
@@ -322,31 +400,40 @@ import { TranslocoDirective } from '@jsverse/transloco';
     .grid-addr { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-md); }
 
     .chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-    .chip { font: inherit; font-size: var(--text-sm); padding: 8px 15px; border: 1px solid var(--line-2); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-2); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-    .chip:hover { border-color: var(--ink-3); }
-    .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
     .gps { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--space-md); align-items: end; }
     .gps .field { margin-bottom: 0; }
 
-    .scan { display: flex; gap: var(--space-md); align-items: flex-start; padding: var(--space-md); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-lg); cursor: pointer; }
+    /* Escaneo 3D: es el diferenciador, así que se marca en azul-confianza. */
+    .scan { display: flex; gap: var(--space-md); align-items: flex-start; padding: var(--space-md); background: var(--trust-050); border: 1px solid var(--trust); border-radius: var(--radius-lg); cursor: pointer; }
+    .scan input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--trust); flex: none; }
     .scan span { display: flex; flex-direction: column; gap: 3px; font-size: var(--text-sm); color: var(--ink-2); }
-    .scan strong { font-size: var(--text-base); color: var(--ink); font-weight: 500; }
+    .scan strong { font-size: var(--text-base); color: var(--ink); font-weight: 600; }
 
-    .msg { margin-top: var(--space-lg); padding: 10px 12px; border-radius: var(--radius); font-size: var(--text-sm); }
-    .msg--error { background: var(--danger-050); color: var(--danger); }
+    .msg { margin-top: var(--space-lg); }
 
-    .actions { display: flex; gap: var(--space-md); margin-top: var(--space-xl); }
+    /* Barra de acciones pegada abajo: en un formulario de este largo, «publicar»
+       no puede estar sólo al final del scroll. */
+    .actions {
+      display: flex; gap: var(--space-md); align-items: center;
+      position: sticky; bottom: 0; z-index: var(--z-sticky);
+      margin-top: var(--space-lg);
+      padding: var(--space-md) 0 calc(var(--space-md) + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--paper) 70%, transparent);
+    }
 
-    /* Éxito — el expediente como tarjeta grafito (sello de datos) */
+    /* Éxito — el expediente como sello de datos */
     .done { text-align: center; padding: var(--space-2xl) 0; }
     .eyebrow { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 var(--space-md); }
     .exp { font-family: var(--font-mono); font-size: var(--text-2xl); font-weight: 700; letter-spacing: .04em; color: var(--on-graphite); margin: var(--space-md) auto; padding: var(--space-md) var(--space-lg); max-width: max-content; background: var(--graphite); border-radius: var(--radius-lg); }
     .done .lead { max-width: 44ch; margin: 0 auto var(--space-lg); }
+    .done .msg { justify-content: center; }
     .row { display: flex; gap: var(--space-md); justify-content: center; flex-wrap: wrap; }
 
     @media (max-width: 640px) {
       .grid2, .grid3, .grid4, .grid-addr, .gps { grid-template-columns: 1fr; }
+      .block { padding: var(--space-md); }
+      .actions .btn { flex: 1; }
     }
   `],
 })
@@ -501,6 +588,21 @@ export class PropertyFormComponent implements OnInit {
   bad(ctrl: string): boolean {
     const c = this.form.get(ctrl);
     return !!c && c.invalid && (c.touched || c.dirty);
+  }
+
+  /**
+   * Clave del mensaje de error del campo, o null si es válido. El borde rojo por
+   * sí solo no identifica el problema (WCAG 1.4.1: el color no puede ser el único
+   * indicador; 3.3.1: el error debe describirse con texto).
+   */
+  errorFor(ctrl: string): string | null {
+    const c = this.form.get(ctrl);
+    if (!c || !c.errors || !(c.touched || c.dirty)) return null;
+    if (c.errors['required']) return 'property.form.errors.required';
+    if (c.errors['min']) return 'property.form.errors.min';
+    if (ctrl === 'postal_code') return 'property.form.errors.postalCode';
+    if (ctrl === 'contact_phone') return 'property.form.errors.phone';
+    return 'property.form.errors.invalid';
   }
 
   /** Convierte la dirección escrita en coordenadas GPS. */

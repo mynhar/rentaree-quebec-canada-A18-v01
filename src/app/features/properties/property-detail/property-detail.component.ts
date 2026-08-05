@@ -50,21 +50,28 @@ type Tab = 'fotos' | 'tour' | 'plano';
             <span class="price__v">{{ price() }}</span>
             <span class="price__u">{{ tr('property.perMonth') }}</span>
             @if (canEdit()) {
-              <a class="btn btn--ghost edit" [routerLink]="['/propiedad', p.id, 'editar']">
+              <a class="btn btn--ghost btn--sm edit" [routerLink]="['/propiedad', p.id, 'editar']">
                 {{ tr('property.detail.edit') }}
               </a>
             }
           </div>
         </section>
 
-        <!-- Datos rápidos -->
+        <!-- Datos rápidos. La superficie no se teclea: es la suma de las
+             habitaciones medidas en el escaneo, así que cuando existen se marca
+             como medida en lugar de presentarla como un dato declarado más. -->
         <section class="facts">
           <div class="fact">
             <span class="fact__k">{{ tr('property.detail.facts.type') }}</span>
             <span class="fact__v">{{ tr(typeKey()) }}</span>
           </div>
-          <div class="fact">
-            <span class="fact__k">{{ tr('property.detail.facts.area') }}</span>
+          <div class="fact" [class.fact--measured]="measuredRooms() > 0">
+            <span class="fact__k">
+              {{ tr('property.detail.facts.area') }}
+              @if (measuredRooms() > 0) {
+                <span class="fact__tag">{{ tr('property.detail.facts.measured') }}</span>
+              }
+            </span>
             <span class="fact__v">{{ p.area != null ? p.area + ' ' + p.area_unit : '—' }}</span>
           </div>
           <div class="fact">
@@ -80,15 +87,22 @@ type Tab = 'fotos' | 'tour' | 'plano';
         <!-- Visor: fotos / recorrido 3D / plano -->
         <section class="viewer">
           <div class="seg">
-            <button [class.on]="tab() === 'fotos'" (click)="tab.set('fotos')"
+            <button [class.is-on]="tab() ==='fotos'" (click)="tab.set('fotos')"
               [disabled]="photos().length === 0">
               {{ tr('property.detail.tabs.photos') }}
               @if (photos().length) { <span class="n">{{ photos().length }}</span> }
             </button>
-            <button [class.on]="tab() === 'tour'" (click)="tab.set('tour')" [disabled]="!tourUrl()">
+            <!-- El recorrido 3D es el diferenciador: se señala con el mismo azul
+                 --trust que lo marca en el listado, no como una pestaña más. -->
+            <button class="seg__trust" [class.is-on]="tab() ==='tour'" (click)="tab.set('tour')"
+              [disabled]="!tourUrl()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
+              </svg>
               {{ tr('property.detail.tabs.tour') }}
             </button>
-            <button [class.on]="tab() === 'plano'" (click)="tab.set('plano')" [disabled]="!planUrl()">
+            <button [class.is-on]="tab() ==='plano'" (click)="tab.set('plano')" [disabled]="!planUrl()">
               {{ tr('property.detail.tabs.plan') }}
             </button>
           </div>
@@ -110,11 +124,21 @@ type Tab = 'fotos' | 'tour' | 'plano';
                 @if (photos().length) {
                   <img [src]="photos()[photoIndex()]" [alt]="tr('property.detail.photoAlt')" class="photo" />
                   @if (photos().length > 1) {
-                    <button class="nav nav--prev" (click)="prevPhoto()"
-                      [attr.aria-label]="tr('property.detail.prevPhoto')">‹</button>
-                    <button class="nav nav--next" (click)="nextPhoto()"
-                      [attr.aria-label]="tr('property.detail.nextPhoto')">›</button>
-                    <span class="counter">{{ photoIndex() + 1 }} / {{ photos().length }}</span>
+                    <button class="nav nav--prev scrim" (click)="prevPhoto()"
+                      [attr.aria-label]="tr('property.detail.prevPhoto')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m15 18-6-6 6-6"/>
+                      </svg>
+                    </button>
+                    <button class="nav nav--next scrim" (click)="nextPhoto()"
+                      [attr.aria-label]="tr('property.detail.nextPhoto')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m9 18 6-6-6-6"/>
+                      </svg>
+                    </button>
+                    <span class="counter scrim">{{ photoIndex() + 1 }} / {{ photos().length }}</span>
                   }
                 } @else {
                   <div class="empty">
@@ -129,6 +153,21 @@ type Tab = 'fotos' | 'tour' | 'plano';
               }
             }
           </div>
+
+          <!-- Tira de miniaturas: con 12 fotos las flechas obligan a pasarlas
+               de una en una sin saber qué viene. -->
+          @if (tab() === 'fotos' && photos().length > 1) {
+            <div class="rail" role="tablist" [attr.aria-label]="tr('property.detail.tabs.photos')">
+              @for (src of photos(); track src; let i = $index) {
+                <button type="button" class="rail__i" role="tab"
+                  [class.is-on]="i === photoIndex()" [attr.aria-selected]="i === photoIndex()"
+                  (click)="photoIndex.set(i)"
+                  [attr.aria-label]="tr('property.detail.goToPhoto', { n: i + 1 })">
+                  <img [src]="src" alt="" loading="lazy" />
+                </button>
+              }
+            </div>
+          }
         </section>
 
         <div class="cols">
@@ -136,11 +175,23 @@ type Tab = 'fotos' | 'tour' | 'plano';
             <!-- Dimensiones (del escaneo 3D) -->
             <section class="block">
               <div class="block__head">
-                <h2>{{ tr('property.detail.dimensions.title') }}</h2>
+                <h2>
+                  {{ tr('property.detail.dimensions.title') }}
+                  @if (measuredRooms(); as n) {
+                    <span class="badge badge--trust">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12h18"/><path d="M3 8v8"/><path d="M21 8v8"/>
+                        <path d="M8 10v4"/><path d="M13 10v4"/><path d="M18 10v4"/>
+                      </svg>
+                      {{ tr(n === 1 ? 'property.card.measuredOne' : 'property.card.measured', { count: n }) }}
+                    </span>
+                  }
+                </h2>
                 <p>{{ tr('property.detail.dimensions.lead') }}</p>
               </div>
               @if (p.property_dimensions.length) {
-                <table class="dims">
+                <table class="table dims">
                   <thead>
                     <tr>
                       <th>{{ tr('property.detail.dimensions.room') }}</th>
@@ -212,7 +263,8 @@ type Tab = 'fotos' | 'tour' | 'plano';
           <p class="loc-addr">{{ address() }}@if (p.neighbourhood) { · {{ p.neighbourhood }} }</p>
           @if (p.latitude != null && p.longitude != null) {
             <div class="loc-map" [class.loc-map--big]="mapBig()">
-              <button type="button" class="loc-map__btn" (click)="mapBig.set(!mapBig())">
+              <button type="button" class="btn btn--ghost btn--sm scrim loc-map__btn"
+                (click)="mapBig.set(!mapBig())">
                 {{ mapBig() ? tr('property.detail.location.reduce') : tr('property.detail.location.enlarge') }}
               </button>
               <app-property-map
@@ -245,81 +297,167 @@ type Tab = 'fotos' | 'tour' | 'plano';
           </section>
         }
       </main>
+
+      <!-- En móvil la tarjeta de contacto deja de ser sticky y cae al final de
+           una página muy larga: el teléfono queda a varios scrolls de distancia.
+           Esta barra lo mantiene siempre a mano (solo <900px, ver CSS). -->
+      <div class="callbar">
+        <div class="callbar__price">
+          <span class="callbar__v">{{ price() }}</span>
+          <span class="callbar__u">{{ tr('property.perMonth') }}</span>
+        </div>
+        <a class="btn btn--primary" [href]="'tel:' + p.contact_phone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2Z"/>
+          </svg>
+          {{ tr('property.detail.contact.call') }}
+        </a>
+      </div>
     }
     </ng-container>
   `,
   styles: [`
     :host { display: block; min-height: 100dvh; }
 
-    .state { padding: 80px 24px; text-align: center; color: var(--ink-3); }
-    .state__title { font-weight: 500; color: var(--ink); margin: 0 0 8px; }
+    .state { padding: var(--space-2xl) var(--page-gutter); text-align: center; color: var(--ink-3); }
+    .state__title {
+      font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg);
+      color: var(--ink); margin: 0 0 var(--space-xs);
+    }
 
-    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 24px 80px; }
+    /* Medida de lectura: por debajo de --page-max a propósito. La descripción y
+       la tabla de dimensiones se vuelven ilegibles a 1200px de ancho. */
+    .wrap { max-width: 1080px; margin: 0 auto; padding: var(--space-xl) var(--page-gutter) var(--space-3xl); }
 
-    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
-    .exp { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--accent); margin: 0 0 var(--space-sm); letter-spacing: .06em; text-transform: uppercase; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); }
+    .exp {
+      font-family: var(--font-mono); font-size: var(--text-xs); color: var(--accent);
+      margin: 0 0 var(--space-sm); letter-spacing: .06em; text-transform: uppercase;
+    }
     h1 { font-size: var(--text-3xl); margin: 0; }
     .addr { color: var(--ink-2); font-size: var(--text-base); margin: 6px 0 0; }
     .price { text-align: right; white-space: nowrap; }
     .price__v { font-family: var(--font-mono); font-size: var(--text-2xl); font-weight: 700; color: var(--ink); }
-    .price__u { color: var(--ink-3); font-size: 13px; }
-    .edit { display: flex; margin-top: 10px; padding: 7px 14px; font-size: 13.5px; }
+    .price__u { color: var(--ink-3); font-size: var(--text-sm); }
+    .edit { display: inline-flex; margin-top: var(--space-sm); }
 
-    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; margin: 24px 0; }
-    .fact { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 3px; }
-    .fact__k { font-size: 12px; color: var(--ink-3); }
-    .fact__v { font-family: var(--font-mono); font-size: 14.5px; }
+    .facts {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+      background: var(--line); border: 1px solid var(--line);
+      border-radius: var(--radius-lg); overflow: hidden; margin: var(--space-lg) 0;
+    }
+    .fact { background: var(--surface); padding: var(--space-md); display: flex; flex-direction: column; gap: var(--space-xs); }
+    .fact__k { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; font-size: var(--text-sm); color: var(--ink-3); }
+    .fact__v { font-family: var(--font-mono); font-size: var(--text-base); color: var(--ink); }
+    .fact--measured { background: var(--trust-050); }
+    .fact--measured .fact__v { color: var(--trust); }
+    .fact__tag {
+      font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .04em;
+      text-transform: uppercase; color: var(--trust);
+    }
 
-    .seg { display: inline-flex; background: var(--surface-2); border-radius: var(--radius); padding: 3px; margin-bottom: 12px; }
-    .seg button { border: 0; background: transparent; cursor: pointer; padding: 7px 15px; border-radius: 7px; font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
-    .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-    .seg button:disabled { opacity: .45; cursor: not-allowed; }
-    .n { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+    /* El segmentado vive en styles.css (.seg): antes estaba duplicado aquí
+       con medidas distintas a las del listado. */
+    .seg { margin-bottom: var(--space-sm); }
+    .n { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-3); }
+    .seg__trust svg { width: 15px; height: 15px; }
+    .seg__trust:not(:disabled) { color: var(--trust); }
+    .seg__trust.is-on { color: var(--trust); box-shadow: var(--shadow), inset 0 0 0 1px var(--trust); }
 
     .stage { position: relative; aspect-ratio: 16 / 9; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; display: flex; align-items: center; justify-content: center; }
     .stage iframe { width: 100%; height: 100%; border: 0; }
     .photo, .plan { width: 100%; height: 100%; object-fit: cover; }
     .plan { object-fit: contain; background: var(--surface); }
-    .empty { text-align: center; color: var(--ink-3); }
-    .empty svg { width: 160px; margin-bottom: 8px; }
-    .empty p { margin: 0; font-size: 14px; }
+    .empty { text-align: center; color: var(--ink-3); padding: var(--space-md); }
+    .empty svg { width: 160px; max-width: 60%; margin-bottom: var(--space-sm); }
+    .empty p { margin: 0; font-size: var(--text-sm); }
 
-    .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-2); background: rgba(255,255,255,.92); font-size: 20px; line-height: 1; color: var(--ink); cursor: pointer; }
-    .nav--prev { left: 12px; } .nav--next { right: 12px; }
-    .counter { position: absolute; right: 12px; bottom: 12px; font-family: var(--font-mono); font-size: 11.5px; background: rgba(255,255,255,.92); padding: 3px 8px; border-radius: 100px; }
+    /* Tira de miniaturas */
+    .rail {
+      display: flex; gap: var(--space-sm); margin-top: var(--space-sm);
+      overflow-x: auto; padding-bottom: var(--space-xs); scrollbar-width: thin;
+    }
+    .rail__i {
+      flex: none; width: 84px; height: 60px; padding: 0; cursor: pointer;
+      background: var(--surface-2); border: 1px solid var(--line);
+      border-radius: var(--radius); overflow: hidden;
+      transition: border-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+      opacity: .7;
+    }
+    .rail__i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .rail__i:hover { opacity: 1; }
+    .rail__i.is-on { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-050); }
 
-    .cols { display: grid; grid-template-columns: 1fr 280px; gap: 32px; margin-top: 32px; align-items: start; }
+    /* 44px reales: antes eran 34px, por debajo del mínimo táctil. */
+    .nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: var(--touch); height: var(--touch);
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; border: 1px solid var(--line-2);
+      cursor: pointer;
+      transition: background var(--dur-fast) var(--ease-out);
+    }
+    .nav svg { width: 20px; height: 20px; }
+    .nav:hover { border-color: var(--ink-3); }
+    .nav--prev { left: var(--space-md); } .nav--next { right: var(--space-md); }
+    .counter {
+      position: absolute; right: var(--space-md); bottom: var(--space-md);
+      font-family: var(--font-mono); font-size: var(--text-xs);
+      padding: 4px 10px; border-radius: var(--radius-pill);
+    }
 
-    .block { border-top: 1px solid var(--line); padding-top: 20px; margin-bottom: 28px; }
-    .block__head { margin-bottom: 14px; }
-    .block__head h2 { font-size: 17px; }
-    .block__head p { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
-    .muted { color: var(--ink-3); font-size: 14px; margin: 0; }
-    .desc { color: var(--ink-2); font-size: 14.5px; line-height: 1.6; margin: 0; white-space: pre-line; }
+    .cols {
+      display: grid; grid-template-columns: 1fr 300px;
+      gap: var(--space-xl); margin-top: var(--space-xl); align-items: start;
+    }
 
-    .dims { width: 100%; border-collapse: collapse; }
-    .dims th { text-align: left; font-size: 12px; font-weight: 500; color: var(--ink-3); padding: 0 0 8px; border-bottom: 1px solid var(--line); }
-    .dims td { padding: 11px 0; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 13px; color: var(--ink-2); }
-    .dims .room { font-family: var(--font-body); font-size: 14px; color: var(--ink); font-weight: 500; }
-    .dims tr:last-child td { border-bottom: 0; }
+    .block { border-top: 1px solid var(--line); padding-top: var(--space-lg); margin-bottom: var(--space-xl); }
+    .block__head { margin-bottom: var(--space-md); }
+    .block__head h2 {
+      font-size: var(--text-xl);
+      display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap;
+    }
+    .block__head p { margin: var(--space-xs) 0 0; font-size: var(--text-sm); color: var(--ink-3); }
+    .muted { color: var(--ink-3); font-size: var(--text-sm); margin: 0; }
+    .desc { color: var(--ink-2); font-size: var(--text-base); line-height: 1.65; margin: 0; white-space: pre-line; }
 
-    .side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: var(--space-md); }
+    /* Estructura de tabla en styles.css (.table); aquí solo lo específico. */
+    .dims th:first-child, .dims td:first-child { padding-left: 0; }
+    .dims th:last-child, .dims td:last-child { padding-right: 0; }
+    .dims .room { font-family: var(--font-body); font-size: var(--text-base); color: var(--ink); font-weight: 600; }
+
+    /* La cabecera de la app es sticky (64px): sin ese desplazamiento la tarjeta
+       de contacto se pega justo debajo y queda medio tapada al desplazarse. */
+    .side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: var(--space-md); }
 
     /* Panel de visita de escaneo (lo ve el propietario) */
-    .visit-card { background: var(--graphite); color: var(--on-graphite); border-radius: var(--radius-lg); padding: 20px; }
-    .visit-card__k { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--on-graphite-2); margin: 0 0 var(--space-md); }
-    .vlist { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px var(--space-md); align-items: baseline; }
+    .visit-card {
+      background: var(--graphite); color: var(--on-graphite);
+      border-radius: var(--radius-lg); padding: var(--space-lg);
+    }
+    .visit-card__k {
+      font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .06em;
+      text-transform: uppercase; color: var(--on-graphite-2); margin: 0 0 var(--space-md);
+    }
+    .vlist { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-sm) var(--space-md); align-items: baseline; }
     .vlist dt { font-size: var(--text-sm); color: var(--on-graphite-2); }
     .vlist dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-sm); color: var(--on-graphite); text-align: right; }
-    .vstatus { font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--graphite-2); color: var(--on-graphite); }
+    .vstatus {
+      font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .04em;
+      text-transform: uppercase; padding: 2px 8px; border-radius: var(--radius-pill);
+      background: var(--graphite-2); color: var(--on-graphite);
+    }
     .vstatus[data-s="agendado"] { background: var(--accent); color: var(--accent-ink); }
-    .vstatus[data-s="completado"] { background: var(--ok); color: var(--accent-ink); }
+    /* --ok-ink, no --accent-ink: en tema oscuro --ok es verde claro y necesita
+       tinta oscura encima. */
+    .vstatus[data-s="completado"] { background: var(--ok); color: var(--ok-ink); }
 
-    .contact { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; }
-    .contact__k { font-size: 12px; color: var(--ink-3); margin: 0 0 4px; }
-    .contact__name { font-weight: 500; font-size: 16px; margin: 0 0 14px; }
-    .contact .btn { margin-bottom: 8px; text-decoration: none; }
-    .contact__note { font-size: 12px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.5; }
+    .contact { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-lg); }
+    .contact__k { font-size: var(--text-sm); color: var(--ink-3); margin: 0 0 var(--space-xs); }
+    .contact__name { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); color: var(--ink); margin: 0 0 var(--space-md); }
+    .contact .btn { margin-bottom: var(--space-sm); text-decoration: none; }
+    .contact__note { font-size: var(--text-sm); color: var(--ink-3); margin: var(--space-sm) 0 0; line-height: 1.5; }
 
     /* Ubicación */
     .loc-addr { color: var(--ink-2); font-size: var(--text-base); margin: 0 0 var(--space-md); }
@@ -329,24 +467,39 @@ type Tab = 'fotos' | 'tour' | 'plano';
       transition: height var(--dur) var(--ease-out);
     }
     .loc-map--big { height: 560px; }
-    .loc-map__btn {
-      position: absolute; top: 10px; left: 10px; z-index: 2;
-      font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer;
-      color: var(--ink); background: color-mix(in oklch, var(--surface) 92%, transparent);
-      backdrop-filter: blur(6px); border: 1px solid var(--line-2);
-      border-radius: var(--radius); padding: 7px 12px;
-    }
-    .loc-map__btn:hover { border-color: var(--ink-3); }
+    /* Botón flotante sobre el mapa: .btn + .scrim de styles.css; aquí solo su
+       posición. Antes era un control propio de 33px, bajo el mínimo táctil. */
+    .loc-map__btn { position: absolute; top: var(--space-sm); left: var(--space-sm); z-index: 2; }
 
     /* Propiedades cercanas */
-    .near-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-md); }
+    .near-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-md); }
     .near-item { cursor: pointer; }
     .near-more { display: flex; justify-content: center; margin-top: var(--space-lg); }
 
-    @media (max-width: 820px) {
-      .facts { grid-template-columns: repeat(2, 1fr); }
+    /* Barra de llamada fija (solo móvil) */
+    .callbar { display: none; }
+
+    @media (max-width: 900px) {
       .cols { grid-template-columns: 1fr; }
       .side { position: static; }
+
+      .callbar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky);
+        display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+        padding: var(--space-sm) var(--space-md);
+        padding-bottom: calc(var(--space-sm) + env(safe-area-inset-bottom));
+        background: var(--surface); border-top: 1px solid var(--line);
+        box-shadow: 0 -4px 16px -8px rgb(28 25 23 / 0.3);
+      }
+      .callbar__v { font-family: var(--font-mono); font-size: var(--text-lg); font-weight: 700; color: var(--ink); }
+      .callbar__u { color: var(--ink-3); font-size: var(--text-xs); }
+      .callbar .btn svg { width: 18px; height: 18px; }
+      /* Hueco para que la barra no tape el final de la página. */
+      .wrap { padding-bottom: calc(var(--space-3xl) + 72px); }
+    }
+
+    @media (max-width: 820px) {
+      .facts { grid-template-columns: repeat(2, 1fr); }
       .head { flex-direction: column; }
       .price { text-align: left; }
     }
@@ -404,6 +557,12 @@ export class PropertyDetailComponent implements OnInit {
     const m = this.property()?.property_media.find((x) => x.media_type === 'floor_plan');
     return m ? this.svc.photoUrl(m.storage_path) : null;
   });
+
+  /**
+   * Habitaciones medidas en el escaneo 3D. Marca la superficie como medida
+   * (es la suma de estas, nunca un valor tecleado) y titula la tabla.
+   */
+  readonly measuredRooms = computed(() => this.property()?.property_dimensions.length ?? 0);
 
   readonly price = computed(() => formatCAD(this.property()?.price ?? null));
   readonly address = computed(() => {

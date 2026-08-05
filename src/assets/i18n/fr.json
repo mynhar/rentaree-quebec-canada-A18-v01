@@ -100,12 +100,14 @@
       "title2": "exactement ce que vous louez.",
       "lead": "Chaque propriété comprend des photos, une visite 3D et les dimensions réelles de chaque pièce, extraites de la numérisation elle-même. Aucune surprise à l'arrivée.",
       "ctaExplore": "Explorer les propriétés",
-      "ctaScan": "Numériser ma propriété"
+      "ctaScan": "Numériser ma propriété",
+      "proofTour": "Visite 3D dans chaque annonce",
+      "proofDims": "Dimensions pièce par pièce",
+      "proofPlaces": "Montréal et Laval"
     },
     "video": {
-      "eyebrow": "Démonstration",
       "title": "Voici une propriété, numérisée en 3D.",
-      "lead": "Un exemple de numérisation Matterport : parcourez chaque pièce et consultez ses dimensions réelles, avant même de visiter."
+      "caption": "Exemple de numérisation Matterport : parcourez chaque pièce avant de visiter."
     },
     "plan": {
       "salon": "Salon",
@@ -113,21 +115,6 @@
       "chambre": "Chambre",
       "bureau": "Bureau",
       "width": "9,60 m"
-    },
-    "listings": {
-      "perMonth": "/mois",
-      "one": {
-        "loc": "Le Plateau-Mont-Royal, Montréal",
-        "price": "1 650 $ CA"
-      },
-      "two": {
-        "loc": "Chomedey, Laval",
-        "price": "1 950 $ CA"
-      },
-      "three": {
-        "loc": "Villeray, Montréal",
-        "price": "780 $ CA"
-      }
     },
     "steps": {
       "title": "Comment ça marche",
@@ -187,6 +174,28 @@
     },
     "footer": {
       "note": "Visites 3D pour louer au Québec · © 2026"
+    },
+    "skip": "Aller au contenu",
+    "types": {
+      "title": "Tous types de propriétés"
+    },
+    "includes": {
+      "nav": "Chaque annonce",
+      "eyebrow": "Ce que vous voyez avant de visiter",
+      "title": "Chaque annonce, au complet.",
+      "lead": "Pas une sélection de photos avantageuses : la propriété entière, mesurée.",
+      "photos": {
+        "k": "Photos",
+        "v": "Les pièces réelles, pas des rendus."
+      },
+      "tour": {
+        "k": "Visite 3D",
+        "v": "Entrez et déplacez-vous d’une pièce à l’autre, à toute heure."
+      },
+      "dims": {
+        "k": "Dimensions réelles",
+        "v": "Chaque pièce mesurée pendant la numérisation. La superficie totale en est la somme."
+      }
     }
   },
   "property": {
@@ -210,14 +219,13 @@
       "price": "Loyer (CAD / mois)",
       "min": "Min",
       "max": "Max",
-      "clear": "Effacer les filtres"
+      "clear": "Effacer les filtres",
+      "scanned": "Avec numérisation 3D"
     },
     "results": "{{count}} résultats",
     "view": {
-      "cards": "Cartes",
       "list": "Liste",
-      "map": "Carte",
-      "split": "Diviser"
+      "map": "Carte"
     },
     "sort": {
       "label": "Trier",
@@ -239,7 +247,11 @@
       "bedroomsShort": "ch.",
       "bathroomsShort": "sdb.",
       "see": "Voir la fiche →",
-      "edit": "Modifier"
+      "edit": "Modifier",
+      "badge3d": "Visite 3D",
+      "measured": "{{count}} pièces mesurées",
+      "measuredOne": "1 pièce mesurée",
+      "photoAlt": "{{type}} à {{address}}"
     },
     "photos": {
       "dropTitle": "Glissez vos photos ici",
@@ -292,7 +304,8 @@
         "postalCode": "Code postal",
         "neighbourhood": "Quartier",
         "latitude": "Latitude",
-        "longitude": "Longitude"
+        "longitude": "Longitude",
+        "areaNote": "Provisoire : le scan la recalcule."
       },
       "location": {
         "title": "Localisation de l'immeuble",
@@ -341,6 +354,13 @@
         "expediente": "Dossier",
         "expedienteNote": "Généré par le système. Non modifiable.",
         "status": "Statut"
+      },
+      "errors": {
+        "required": "Ce champ est obligatoire.",
+        "min": "Entrez un nombre égal ou supérieur à 0.",
+        "postalCode": "Format attendu : H2J 2J5.",
+        "phone": "Entrez un numéro d’au moins 7 chiffres.",
+        "invalid": "Cette valeur n’est pas valide."
       }
     },
     "detail": {
@@ -351,7 +371,8 @@
         "type": "Type",
         "area": "Superficie",
         "bedrooms": "Chambres",
-        "bathrooms": "Salles de bain"
+        "bathrooms": "Salles de bain",
+        "measured": "mesurée"
       },
       "tabs": {
         "photos": "Photos",
@@ -377,7 +398,8 @@
       "contact": {
         "title": "Contact",
         "email": "Envoyer un courriel",
-        "note": "Mentionnez le dossier {{expediente}} dans votre message."
+        "note": "Mentionnez le dossier {{expediente}} dans votre message.",
+        "call": "Appeler"
       },
       "visit": {
         "title": "Visite de numérisation 3D",
@@ -396,7 +418,8 @@
         "title": "Propriétés à proximité",
         "more": "Voir plus"
       },
-      "edit": "Modifier"
+      "edit": "Modifier",
+      "goToPhoto": "Aller à la photo {{n}}"
     },
     "status": {
       "borrador": "Brouillon",
@@ -442,8 +465,10 @@
       "area": "Superficie (m²)",
       "roomPlaceholder": "Salon",
       "add": "+ Pièce",
-      "remove": "Supprimer la pièce",
-      "total": "Total : {{total}} m²"
+      "total": "Total : {{total}} m²",
+      "title": "Dimensions mesurées",
+      "lead": "La superficie totale est la somme de ces pièces : elle ne se saisit jamais à la main.",
+      "removeRow": "Supprimer la pièce {{n}}"
     },
     "save": "Enregistrer et terminer",
     "saving": "Enregistrement…",
@@ -472,7 +497,9 @@
       "scanner": "Technicien assigné",
       "schedule": "Date de la visite",
       "unassigned": "— Non assigné —",
-      "view": "Voir la fiche"
+      "view": "Voir la fiche",
+      "scannerFor": "Technicien assigné au dossier {{exp}}",
+      "scheduleFor": "Date de la visite du dossier {{exp}}"
     },
     "users": {
       "title": "Utilisateurs",
@@ -480,13 +507,19 @@
       "name": "Nom",
       "email": "Courriel",
       "phone": "Téléphone",
-      "role": "Rôle"
+      "role": "Rôle",
+      "roleFor": "Rôle de {{name}}"
     },
     "errors": {
       "load": "Impossible de charger les données.",
       "assign": "Impossible d'assigner le technicien.",
       "schedule": "Impossible de planifier la visite.",
       "role": "Impossible de modifier le rôle."
+    },
+    "saved": {
+      "assign": "Technicien mis à jour.",
+      "schedule": "Visite planifiée.",
+      "role": "Rôle mis à jour."
     }
   }
 }

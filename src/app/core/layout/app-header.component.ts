@@ -33,40 +33,54 @@ import { LanguageSwitcherComponent } from '../i18n/language-switcher.component';
           @if (auth.role() === 'administrador') {
             <a routerLink="/admin" routerLinkActive="on" class="navlink">{{ t('nav.admin') }}</a>
           }
-          <a routerLink="/quebec-city/nueva" class="btn btn--primary">{{ t('nav.newProperty') }}</a>
+          <a routerLink="/quebec-city/nueva" class="btn btn--primary btn--sm">{{ t('nav.newProperty') }}</a>
           <span class="user">{{ auth.profile()?.first_name }} {{ auth.profile()?.last_name }}</span>
-          <button class="btn btn--ghost" (click)="salir()">{{ t('nav.signOut') }}</button>
+          <button class="btn btn--ghost btn--sm" (click)="salir()">{{ t('nav.signOut') }}</button>
         }
       </div>
     </header>
   `,
   styles: [`
     .appbar {
-      position: sticky; top: 0; z-index: 30;
-      display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-md);
-      padding: 10px var(--space-lg);
-      background: color-mix(in oklch, var(--surface) 90%, transparent);
-      backdrop-filter: blur(10px) saturate(140%);
+      position: sticky; top: 0; z-index: var(--z-sticky);
+      display: flex; align-items: center; gap: var(--space-md);
+      padding: var(--space-sm) var(--space-lg);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px) saturate(140%);
       border-bottom: 1px solid var(--line);
     }
-    .mark {
-      font-family: var(--font-display); font-weight: 600; font-size: 19px; color: var(--ink);
-      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
-    }
-    .mark__tick { width: 15px; height: 8px; border: 1px solid var(--ink-3); border-top: 0; }
+    /* .mark / .mark__tick viven en styles.css (primitiva compartida). */
+    .mark { flex: none; }
 
-    .appbar__right { margin-left: auto; display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; justify-content: flex-end; }
-    .appbar__right .btn { padding: 8px 14px; }
+    /* Una sola fila que se desplaza en horizontal si no cabe. Antes hacía
+       flex-wrap y a 375px la cabecera ocupaba tres líneas de viewport. */
+    .appbar__right {
+      margin-left: auto;
+      display: flex; align-items: center; gap: var(--space-md);
+      min-width: 0; overflow-x: auto; scrollbar-width: none;
+      padding-block: 2px;
+    }
+    .appbar__right::-webkit-scrollbar { display: none; }
+    .appbar__right > * { flex: none; }
+
     .navlink {
-      font-size: var(--text-sm); font-weight: 500; color: var(--ink-2);
-      padding-block: 4px; border-bottom: 1px solid transparent;
+      position: relative;
+      display: inline-flex; align-items: center; min-height: 36px;
+      font-size: var(--text-sm); font-weight: 600; color: var(--ink-2);
+      border-bottom: 2px solid transparent; white-space: nowrap;
       transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+    }
+    .navlink::after {
+      content: ''; position: absolute; inset: 50% 0 auto 0;
+      height: var(--touch); transform: translateY(-50%);
     }
     .navlink:hover { color: var(--ink); }
     .navlink.on { color: var(--ink); border-bottom-color: var(--accent); }
     .user { font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
 
-    @media (max-width: 760px) {
+    @media (max-width: 860px) {
+      .appbar { padding: var(--space-sm) var(--space-md); gap: var(--space-sm); }
+      .appbar__right { gap: var(--space-sm); }
       .user { display: none; }
     }
   `],

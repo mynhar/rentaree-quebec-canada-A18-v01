@@ -172,8 +172,7 @@ interface RejectedFile {
     .icon--del:hover:not(:disabled) { background: var(--danger); }
 
     .note { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
-    .msg { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius); font-size: 13px; }
-    .msg--error { background: var(--danger-050); color: var(--danger); }
+    .msg { margin-top: var(--space-sm); }
   `],
 })
 export class PhotoPickerComponent implements OnDestroy {

@@ -34,7 +34,8 @@ function matterportThumb(embedUrl: string | null | undefined): string | null {
       [class.card--grid]="layout() === 'grid'" *transloco="let t">
       <div class="thumb">
         @if (thumb()) {
-          <img [src]="thumb()" alt="" loading="lazy" />
+          <img [src]="thumb()" loading="lazy"
+            [alt]="t('property.card.photoAlt', { type: t(typeKey()), address: address() })" />
         } @else {
           <svg viewBox="0 0 120 90" fill="none" aria-hidden="true" class="thumb__plan">
             <rect x="12" y="12" width="96" height="66" stroke="currentColor" stroke-width="1.5"/>
@@ -42,7 +43,20 @@ function matterportThumb(embedUrl: string | null | undefined): string | null {
             <line x1="66" y1="48" x2="108" y2="48" stroke="currentColor" stroke-width="1.5"/>
           </svg>
         }
-        <span class="price">{{ price() }}<span>{{ t('property.perMonth') }}</span></span>
+
+        <!-- El diferenciador, visible ya en el listado: sin esto Rentaree se
+             ve igual que cualquier portal inmobiliario. -->
+        @if (hasTour()) {
+          <span class="badge badge--trust thumb__badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
+            </svg>
+            {{ t('property.card.badge3d') }}
+          </span>
+        }
+
+        <span class="price scrim">{{ price() }}<span>{{ t('property.perMonth') }}</span></span>
       </div>
       <div class="body">
         <div class="row1">
@@ -61,6 +75,18 @@ function matterportThumb(embedUrl: string | null | undefined): string | null {
           }
           @if (property().neighbourhood) { <span>{{ property().neighbourhood }}</span> }
         </div>
+
+        @if (measuredRooms(); as n) {
+          <p class="measured">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12h18"/><path d="M3 8v8"/><path d="M21 8v8"/>
+              <path d="M8 10v4"/><path d="M13 10v4"/><path d="M18 10v4"/>
+            </svg>
+            {{ t(n === 1 ? 'property.card.measuredOne' : 'property.card.measured', { count: n }) }}
+          </p>
+        }
+
         <div class="links">
           <a class="see" [routerLink]="['/propiedad', property().id]" (click)="$event.stopPropagation()">
             {{ t('property.card.see') }}
@@ -78,56 +104,75 @@ function matterportThumb(embedUrl: string | null | undefined): string | null {
   styles: [`
     .card {
       display: grid;
-      grid-template-columns: 116px 1fr;
-      gap: 14px;
-      padding: 10px;
+      grid-template-columns: 132px 1fr;
+      gap: var(--space-md);
+      padding: var(--space-sm);
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
       cursor: pointer;
-      transition: border-color .15s ease, box-shadow .15s ease;
+      transition: border-color var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-fast) var(--ease-out);
     }
-    .card:hover { border-color: var(--line-2); box-shadow: var(--shadow); }
+    .card:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
     .card--sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-050); }
 
     /* Vista de tarjetas: vertical, foto grande arriba */
     .card--grid { grid-template-columns: 1fr; gap: 0; }
     .card--grid .thumb { aspect-ratio: 16 / 10; }
     .card--grid .thumb__plan { width: 45%; }
-    .card--grid .body { padding: 12px 6px 4px; }
-    .card--grid .price { font-size: 13px; }
+    .card--grid .body { padding: var(--space-md) var(--space-sm) var(--space-sm); }
 
     .thumb {
       position: relative;
       aspect-ratio: 4 / 3;
       background: var(--surface-2);
-      border-radius: 8px;
+      border-radius: var(--radius);
       overflow: hidden;
       display: flex; align-items: center; justify-content: center;
     }
     .thumb img { width: 100%; height: 100%; object-fit: cover; }
     .thumb__plan { width: 70%; color: var(--line-2); }
+    .thumb__badge { position: absolute; top: var(--space-sm); left: var(--space-sm); }
     .price {
-      position: absolute; left: 6px; bottom: 6px;
-      font-family: var(--font-mono); font-size: 12px; font-weight: 700;
-      color: var(--ink); background: rgba(255,255,255,.92);
-      padding: 3px 7px; border-radius: 6px;
+      position: absolute; left: var(--space-sm); bottom: var(--space-sm);
+      font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600;
+      padding: 4px 9px; border-radius: var(--radius);
     }
-    .price span { font-weight: 400; color: var(--ink-3); font-size: 10px; }
+    .price span { font-weight: 400; opacity: .7; font-size: var(--text-xs); }
 
-    .body { min-width: 0; padding: 2px 4px 2px 0; }
-    .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .type { font-weight: 500; font-size: 14px; }
-    .area { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+    .body { min-width: 0; padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; }
+    .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); }
+    .type { font-weight: 600; font-size: var(--text-base); color: var(--ink); }
+    .area { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-3); }
     .addr {
-      margin: 4px 0 8px; font-size: 13px; color: var(--ink-2);
+      margin: var(--space-xs) 0 var(--space-sm); font-size: var(--text-sm); color: var(--ink-2);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; color: var(--ink-3); }
-    .links { display: flex; gap: 14px; }
-    .see { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 500; color: var(--accent); }
+    .meta {
+      display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md);
+      font-size: var(--text-sm); color: var(--ink-3);
+    }
+    .measured {
+      display: flex; align-items: center; gap: 6px;
+      margin: var(--space-sm) 0 0;
+      font-family: var(--font-mono); font-size: var(--text-xs);
+      color: var(--trust);
+    }
+    .measured svg { width: 14px; height: 14px; flex: none; }
+
+    .links { display: flex; gap: var(--space-md); }
+    .see {
+      display: inline-flex; align-items: center; min-height: 36px;
+      margin-top: var(--space-xs); font-size: var(--text-sm); font-weight: 600; color: var(--accent);
+    }
     .see--edit { color: var(--ink-2); }
     .see--edit:hover { color: var(--ink); }
+
+    @media (max-width: 520px) {
+      .card { grid-template-columns: 104px 1fr; gap: var(--space-sm); }
+      .thumb__badge { top: 4px; left: 4px; }
+    }
   `],
 })
 export class PropertyCardComponent {
@@ -161,6 +206,15 @@ export class PropertyCardComponent {
    * pública del tour 3D de Matterport; si tampoco, null (se dibuja el plano).
    */
   readonly thumb = computed(() => this.photo() ?? matterportThumb(this.tourEmbed()));
+
+  /** ¿Tiene recorrido 3D? Es media parte del diferenciador. */
+  readonly hasTour = computed(() => this.tourEmbed() != null);
+
+  /**
+   * Habitaciones medidas en el escaneo 3D (0 = no escaneada todavía).
+   * La otra media parte del diferenciador: "dimensiones reales, no estimadas".
+   */
+  readonly measuredRooms = computed(() => this.property().property_dimensions?.length ?? 0);
 
   readonly price = computed(() => formatCAD(this.property().price));
   readonly address = computed(() => buildAddress(this.property()));

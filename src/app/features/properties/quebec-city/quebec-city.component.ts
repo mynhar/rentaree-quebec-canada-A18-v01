@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyService, PropertyCard } from '../property.service';
@@ -10,7 +10,12 @@ import { PropertyMapComponent } from './property-map.component';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 
-type ViewMode = 'tarjetas' | 'list' | 'map' | 'split';
+/**
+ * Dos modos, no cuatro. En ≥1024px "lista" se compone automáticamente con el
+ * mapa al lado (lo que antes era "split"); en móvil es una cuadrícula de
+ * tarjetas. Así el usuario elige *qué* quiere ver, no *cómo* maquetarlo.
+ */
+type ViewMode = 'lista' | 'mapa';
 type SortMode = 'relevantes' | 'recientes' | 'precio-asc' | 'precio-desc';
 
 /** Distancia aproximada en km (haversine). Infinity si falta alguna coordenada. */
@@ -52,25 +57,54 @@ function distanceKm(
       </div>
     }
 
-    <div class="toolbar">
+    <!-- Fila 1: la búsqueda es la acción primaria del patrón marketplace, así que
+         ocupa el ancho y no compite con seis controles del mismo peso. -->
+    <div class="searchbar">
       <div class="search">
+        <svg class="search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
         <input class="input" type="search" [placeholder]="tr('property.search.placeholder')"
           [value]="filters().text" (input)="onText($any($event.target).value)" />
       </div>
 
-      <button class="chip-btn" [class.on]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+      <div class="seg">
+        <button [class.is-on]="mode() === 'lista'" (click)="mode.set('lista')"
+          [attr.aria-pressed]="mode() === 'lista'">{{ tr('property.view.list') }}</button>
+        <button [class.is-on]="mode() === 'mapa'" (click)="mode.set('mapa')"
+          [attr.aria-pressed]="mode() === 'mapa'">{{ tr('property.view.map') }}</button>
+      </div>
+    </div>
+
+    <!-- Fila 2: refinado. Secundario de forma explícita. -->
+    <div class="refine">
+      <button class="chip" [class.is-on]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"
+        [attr.aria-expanded]="filtersOpen()" aria-controls="panel-filtros">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" aria-hidden="true">
+          <path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>
+        </svg>
         {{ tr('property.filters.button') }}
-        @if (activeFilterCount() > 0) { <span class="count">{{ activeFilterCount() }}</span> }
+        @if (activeFilterCount() > 0) { <span class="chip__count">{{ activeFilterCount() }}</span> }
       </button>
 
-      <label class="mine">
-        <input type="checkbox" [checked]="filters().onlyMine" (change)="onMine($any($event.target).checked)" />
-        {{ tr('property.filters.mine') }}
-      </label>
+      <!-- El diferenciador también como filtro: es lo que trae al usuario aquí. -->
+      <button class="chip" [class.is-on]="filters().onlyScanned" (click)="toggleScanned()"
+        [attr.aria-pressed]="filters().onlyScanned">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
+        </svg>
+        {{ tr('property.filters.scanned') }}
+      </button>
 
-      <span class="results">
-        {{ loading() ? '…' : tr('property.results', { count: properties().length }) }}
-      </span>
+      @if (auth.isAuthenticated()) {
+        <button class="chip" [class.is-on]="filters().onlyMine"
+          (click)="onMine(!filters().onlyMine)" [attr.aria-pressed]="filters().onlyMine">
+          {{ tr('property.filters.mine') }}
+        </button>
+      }
 
       <select class="input sort" [value]="sort()"
         (change)="sort.set($any($event.target).value)"
@@ -81,21 +115,19 @@ function distanceKm(
         <option value="precio-desc">{{ tr('property.sort.priceDesc') }}</option>
       </select>
 
-      <div class="seg">
-        <button [class.on]="mode() === 'tarjetas'" (click)="mode.set('tarjetas')">{{ tr('property.view.cards') }}</button>
-        <button [class.on]="mode() === 'list'" (click)="mode.set('list')">{{ tr('property.view.list') }}</button>
-        <button [class.on]="mode() === 'map'" (click)="mode.set('map')">{{ tr('property.view.map') }}</button>
-        <button [class.on]="mode() === 'split'" (click)="mode.set('split')">{{ tr('property.view.split') }}</button>
-      </div>
+      <span class="results" aria-live="polite">
+        {{ loading() ? '…' : tr('property.results', { count: visibleProperties().length }) }}
+      </span>
     </div>
 
     @if (filtersOpen()) {
-      <div class="filters">
+      <div class="filters" id="panel-filtros">
         <div class="filters__group">
           <span class="filters__label">{{ tr('property.filters.type') }}</span>
           <div class="types">
             @for (type of types; track type.value) {
-              <button class="type-chip" [class.on]="filters().types.includes(type.value)"
+              <button class="chip" [class.is-on]="filters().types.includes(type.value)"
+                [attr.aria-pressed]="filters().types.includes(type.value)"
                 (click)="toggleType(type.value)">{{ tr(type.labelKey) }}</button>
             }
           </div>
@@ -105,35 +137,29 @@ function distanceKm(
           <div class="price">
             <input class="input" type="number" min="0" [placeholder]="tr('property.filters.min')"
               [value]="filters().priceMin ?? ''" (input)="onPrice('min', $any($event.target).value)" />
-            <span>—</span>
+            <span aria-hidden="true">—</span>
             <input class="input" type="number" min="0" [placeholder]="tr('property.filters.max')"
               [value]="filters().priceMax ?? ''" (input)="onPrice('max', $any($event.target).value)" />
           </div>
         </div>
-        <button class="clear" (click)="clearFilters()">{{ tr('property.filters.clear') }}</button>
+        <button class="btn btn--ghost btn--sm clear" (click)="clearFilters()">
+          {{ tr('property.filters.clear') }}
+        </button>
       </div>
     }
 
-    <div class="content" [class.content--map]="mode() === 'map'" [class.content--split]="mode() === 'split'">
-      @if (mode() === 'tarjetas') {
+    <!-- Dos modos en lugar de cuatro. En pantalla ancha "lista" ya es lista+mapa,
+         así que el antiguo "split" deja de ser una opción que el usuario tenga
+         que entender (y que en móvil no hacía nada). -->
+    <div class="content" [class.content--split]="showList() && showMap()">
+      @if (showList()) {
         <div class="scroll">
-          <app-property-list layout="grid" [properties]="sortedProperties()" [selectedId]="selectedId()"
-            [loading]="loading()" (select)="onSelect($event)" />
+          <app-property-list [layout]="wide() ? 'list' : 'grid'" [properties]="visibleProperties()"
+            [selectedId]="selectedId()" [loading]="loading()" (select)="onSelect($event)" />
         </div>
-      } @else if (mode() === 'list') {
-        <div class="scroll">
-          <app-property-list [properties]="sortedProperties()" [selectedId]="selectedId()"
-            [loading]="loading()" (select)="onSelect($event)" />
-        </div>
-      } @else if (mode() === 'map') {
-        <app-property-map [properties]="sortedProperties()" [center]="center()"
-          [selectedId]="selectedId()" (markerSelect)="onSelect($event)" />
-      } @else {
-        <div class="scroll">
-          <app-property-list [properties]="sortedProperties()" [selectedId]="selectedId()"
-            [loading]="loading()" (select)="onSelect($event)" />
-        </div>
-        <app-property-map [properties]="sortedProperties()" [center]="center()"
+      }
+      @if (showMap()) {
+        <app-property-map [properties]="visibleProperties()" [center]="center()"
           [selectedId]="selectedId()" (markerSelect)="onSelect($event)" />
       }
     </div>
@@ -142,54 +168,91 @@ function distanceKm(
   styles: [`
     :host { display: flex; flex-direction: column; height: 100dvh; }
 
-    .notice { background: var(--warn-050); color: var(--warn); padding: 10px 20px; font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
-    .notice a { color: var(--warn); text-decoration: underline; margin-left: 4px; }
+    .notice {
+      background: var(--warn-050); color: var(--warn);
+      padding: 12px var(--space-lg); font-size: var(--text-sm);
+      border-bottom: 1px solid var(--line);
+    }
+    .notice a { color: var(--warn); text-decoration: underline; margin-left: var(--space-xs); }
 
-    .toolbar { display: flex; align-items: center; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-    .search { flex: 1 1 220px; max-width: 420px; }
-    .chip-btn { font: inherit; font-size: 13.5px; font-weight: 500; padding: 7px 13px; border: 1px solid var(--line-2); border-radius: 100px; background: var(--surface); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    .chip-btn.on { border-color: var(--accent); color: var(--accent); }
-    .count { background: var(--accent); color: var(--accent-ink); font-size: 11px; border-radius: 100px; padding: 1px 6px; }
-    .mine { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
-    .results { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); }
-    .sort { margin-left: auto; width: auto; padding: 7px 30px 7px 12px; font-size: 13.5px;
+    /* — Fila 1: búsqueda dominante — */
+    .searchbar {
+      display: flex; align-items: center; gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg) var(--space-sm);
+    }
+    .search { position: relative; flex: 1 1 auto; min-width: 0; }
+    .search .input { padding-left: 44px; }
+    .search__icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      width: 18px; height: 18px; color: var(--ink-3); pointer-events: none;
+    }
+
+    /* — Fila 2: refinado, explícitamente secundario — */
+    .refine {
+      display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap;
+      padding: 0 var(--space-lg) var(--space-md);
+      border-bottom: 1px solid var(--line);
+    }
+    .results {
+      font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-3);
+      margin-left: var(--space-sm);
+    }
+    .sort {
+      margin-left: auto; width: auto; min-height: 36px;
+      padding: 7px 34px 7px 14px; font-size: var(--text-sm);
       appearance: none; cursor: pointer;
-      background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
-      background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
-    .seg { display: flex; background: var(--surface-2); border-radius: var(--radius); padding: 3px; }
-    .seg button { border: 0; background: transparent; cursor: pointer; padding: 6px 14px; border-radius: 7px; font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
-    .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+      background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
+                        linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+      background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+    }
 
-    .filters { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
-    .filters__label { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); margin-bottom: 8px; }
-    .types { display: flex; flex-wrap: wrap; gap: 7px; }
-    .type-chip { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 100px; background: var(--surface); color: var(--ink-2); cursor: pointer; }
-    .type-chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-    .price { display: flex; align-items: center; gap: 8px; }
-    .price .input { width: 96px; }
+    .filters {
+      display: flex; align-items: flex-end; gap: var(--space-xl); flex-wrap: wrap;
+      padding: var(--space-md) var(--space-lg);
+      border-bottom: 1px solid var(--line); background: var(--surface-2);
+    }
+    .filters__label {
+      display: block; font-size: var(--text-sm); font-weight: 600;
+      color: var(--ink); margin-bottom: var(--space-sm);
+    }
+    .types { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+    .price { display: flex; align-items: center; gap: var(--space-sm); }
+    .price .input { width: 110px; }
     .price span { color: var(--ink-3); }
-    .clear { margin-left: auto; align-self: center; font: inherit; font-size: 13px; color: var(--ink-2); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+    .clear { margin-left: auto; align-self: center; }
 
     .content { flex: 1; min-height: 0; }
     .content .scroll { height: 100%; overflow: auto; }
-    .content--map { position: relative; }
-    .content--split { display: grid; grid-template-columns: minmax(380px, 1fr) 1.2fr; }
+    .content--split { display: grid; grid-template-columns: minmax(400px, 1fr) 1.2fr; }
     .content--split .scroll { border-right: 1px solid var(--line); }
 
+    @media (max-width: 1023px) {
+      .searchbar { flex-wrap: wrap; }
+      .seg { width: 100%; }
+      .seg button { flex: 1; justify-content: center; }
+    }
     @media (max-width: 720px) {
-      .user { display: none; }
-      .content--split { grid-template-columns: 1fr; }
-      .content--split app-property-map { display: none; }
+      .searchbar { padding: var(--space-md) var(--space-md) var(--space-sm); }
+      .refine { padding: 0 var(--space-md) var(--space-md); }
+      .filters { padding: var(--space-md); gap: var(--space-lg); }
+      .filters__group { width: 100%; }
+      .results { width: 100%; margin: var(--space-xs) 0 0; }
+      .sort { margin-left: 0; flex: 1 1 140px; }
+      .price .input { flex: 1; width: auto; }
+      .clear { margin-left: 0; width: 100%; }
     }
   `],
 })
-export class QuebecCityComponent implements OnInit {
+export class QuebecCityComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   private readonly svc = inject(PropertyService);
 
   readonly types = PROPERTY_TYPES;
 
-  readonly mode = signal<ViewMode>('tarjetas');
+  readonly mode = signal<ViewMode>('lista');
+  /** ≥1024px: hay sitio para lista y mapa a la vez. */
+  readonly wide = signal(false);
   readonly filtersOpen = signal(false);
   readonly filters = signal<PropertyFilters>({ ...EMPTY_FILTERS });
   readonly properties = signal<PropertyCard[]>([]);
@@ -225,16 +288,54 @@ export class QuebecCityComponent implements OnInit {
     }
   });
 
+  /**
+   * Filtro "solo escaneadas" aplicado en el cliente: las dimensiones y los
+   * medios llegan como tablas relacionadas y las filas ya están cargadas y
+   * acotadas por RLS. No es filtrado de autorización, que sigue en la base.
+   */
+  readonly visibleProperties = computed(() => {
+    const rows = this.sortedProperties();
+    if (!this.filters().onlyScanned) return rows;
+    return rows.filter(
+      (p) =>
+        (p.property_dimensions?.length ?? 0) > 0 ||
+        (p.property_media ?? []).some((m) => m.media_type === 'tour_3d'),
+    );
+  });
+
+  readonly showList = computed(() => this.mode() === 'lista');
+  readonly showMap = computed(() => this.mode() === 'mapa' || this.wide());
+
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private mq: MediaQueryList | undefined;
+  private onMq = (e: MediaQueryListEvent) => this.wide.set(e.matches);
 
   ngOnInit(): void {
     void this.load();
     this.locateUser();
+    // El mapa solo se instancia si de verdad cabe: crear una instancia de
+    // MapLibre para ocultarla con display:none sería tirar memoria en móvil.
+    this.mq = window.matchMedia('(min-width: 1024px)');
+    this.wide.set(this.mq.matches);
+    this.mq.addEventListener('change', this.onMq);
+  }
+
+  ngOnDestroy(): void {
+    this.mq?.removeEventListener('change', this.onMq);
+    clearTimeout(this.timer);
   }
 
   activeFilterCount(): number {
     const f = this.filters();
-    return f.types.length + (f.priceMin != null ? 1 : 0) + (f.priceMax != null ? 1 : 0);
+    return (
+      f.types.length +
+      (f.priceMin != null ? 1 : 0) +
+      (f.priceMax != null ? 1 : 0)
+    );
+  }
+
+  toggleScanned(): void {
+    this.filters.update((f) => ({ ...f, onlyScanned: !f.onlyScanned }));
   }
 
   // --- Cambios de filtro ---

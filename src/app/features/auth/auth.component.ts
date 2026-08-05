@@ -200,9 +200,7 @@ import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.com
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
     .hint { display: block; margin-top: 5px; font-size: var(--text-xs); color: var(--danger); }
     .btn--primary.btn--block { margin-top: 6px; }
-    .msg { margin: var(--space-md) 0 0; padding: 10px 12px; border-radius: var(--radius); font-size: var(--text-sm); }
-    .msg--error { background: var(--danger-050); color: var(--danger); }
-    .msg--ok { background: var(--ok-050); color: var(--ok); }
+    .msg { margin-top: var(--space-md); }
     @media (max-width: 760px) {
       .auth { grid-template-columns: 1fr; }
       .brand { padding: var(--space-lg); gap: var(--space-md); }

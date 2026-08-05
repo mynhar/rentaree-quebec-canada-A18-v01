@@ -100,12 +100,14 @@
       "title2": "exactamente lo que rentas.",
       "lead": "Cada propiedad incluye fotos, un recorrido 3D y las dimensiones reales de cada ambiente, extraídas del propio escaneo. Sin sorpresas al llegar.",
       "ctaExplore": "Explorar propiedades",
-      "ctaScan": "Escanear mi propiedad"
+      "ctaScan": "Escanear mi propiedad",
+      "proofTour": "Recorrido 3D en cada anuncio",
+      "proofDims": "Dimensiones habitación por habitación",
+      "proofPlaces": "Montreal y Laval"
     },
     "video": {
-      "eyebrow": "Demostración",
       "title": "Una propiedad, escaneada en 3D.",
-      "lead": "Un ejemplo de escaneo Matterport: recorre cada ambiente y consulta sus dimensiones reales, antes incluso de visitar."
+      "caption": "Un escaneo Matterport: recorre cada habitación antes de visitar."
     },
     "plan": {
       "salon": "Salón",
@@ -113,21 +115,6 @@
       "chambre": "Habitación",
       "bureau": "Oficina",
       "width": "9,60 m"
-    },
-    "listings": {
-      "perMonth": "/mes",
-      "one": {
-        "loc": "Le Plateau-Mont-Royal, Montréal",
-        "price": "1 650 $ CA"
-      },
-      "two": {
-        "loc": "Chomedey, Laval",
-        "price": "1 950 $ CA"
-      },
-      "three": {
-        "loc": "Villeray, Montréal",
-        "price": "780 $ CA"
-      }
     },
     "steps": {
       "title": "Cómo funciona",
@@ -187,6 +174,28 @@
     },
     "footer": {
       "note": "Recorridos 3D para alquilar en Quebec · © 2026"
+    },
+    "skip": "Saltar al contenido",
+    "types": {
+      "title": "Todos los tipos de propiedad"
+    },
+    "includes": {
+      "nav": "Cada anuncio",
+      "eyebrow": "Lo que ves antes de visitar",
+      "title": "Cada anuncio, completo.",
+      "lead": "No una selección de fotos favorecedoras: la propiedad entera, medida.",
+      "photos": {
+        "k": "Fotos",
+        "v": "Las habitaciones reales, no renders."
+      },
+      "tour": {
+        "k": "Recorrido 3D",
+        "v": "Entra y muévete de una habitación a otra, a cualquier hora."
+      },
+      "dims": {
+        "k": "Dimensiones reales",
+        "v": "Cada habitación medida durante el escaneo. El área total es su suma."
+      }
     }
   },
   "property": {
@@ -210,14 +219,13 @@
       "price": "Precio (CAD / mes)",
       "min": "Mín",
       "max": "Máx",
-      "clear": "Limpiar filtros"
+      "clear": "Limpiar filtros",
+      "scanned": "Con escaneo 3D"
     },
     "results": "{{count}} resultados",
     "view": {
-      "cards": "Tarjetas",
       "list": "Lista",
-      "map": "Mapa",
-      "split": "Dividir"
+      "map": "Mapa"
     },
     "sort": {
       "label": "Ordenar",
@@ -239,7 +247,11 @@
       "bedroomsShort": "hab.",
       "bathroomsShort": "baños",
       "see": "Ver ficha →",
-      "edit": "Editar"
+      "edit": "Editar",
+      "badge3d": "Visita 3D",
+      "measured": "{{count}} habitaciones medidas",
+      "measuredOne": "1 habitación medida",
+      "photoAlt": "{{type}} en {{address}}"
     },
     "photos": {
       "dropTitle": "Arrastra las fotos aquí",
@@ -292,7 +304,8 @@
         "postalCode": "Código postal",
         "neighbourhood": "Barrio",
         "latitude": "Latitud",
-        "longitude": "Longitud"
+        "longitude": "Longitud",
+        "areaNote": "Provisional: el escaneo la recalcula."
       },
       "location": {
         "title": "Localización del inmueble",
@@ -341,6 +354,13 @@
         "expediente": "Expediente",
         "expedienteNote": "Lo genera el sistema. No se puede modificar.",
         "status": "Estado"
+      },
+      "errors": {
+        "required": "Este campo es obligatorio.",
+        "min": "Introduce un número igual o mayor que 0.",
+        "postalCode": "Formato esperado: H2J 2J5.",
+        "phone": "Introduce un número de al menos 7 dígitos.",
+        "invalid": "Este valor no es válido."
       }
     },
     "detail": {
@@ -351,7 +371,8 @@
         "type": "Tipo",
         "area": "Superficie",
         "bedrooms": "Camas",
-        "bathrooms": "Baños"
+        "bathrooms": "Baños",
+        "measured": "medida"
       },
       "tabs": {
         "photos": "Fotos",
@@ -377,7 +398,8 @@
       "contact": {
         "title": "Contacto",
         "email": "Enviar correo",
-        "note": "Menciona el expediente {{expediente}} al escribir."
+        "note": "Menciona el expediente {{expediente}} al escribir.",
+        "call": "Llamar"
       },
       "visit": {
         "title": "Visita de escaneo 3D",
@@ -396,7 +418,8 @@
         "title": "Propiedades cercanas",
         "more": "Mostrar más"
       },
-      "edit": "Editar"
+      "edit": "Editar",
+      "goToPhoto": "Ir a la foto {{n}}"
     },
     "status": {
       "borrador": "Borrador",
@@ -442,8 +465,10 @@
       "area": "Superficie (m²)",
       "roomPlaceholder": "Salón",
       "add": "+ Ambiente",
-      "remove": "Eliminar ambiente",
-      "total": "Total: {{total}} m²"
+      "total": "Total: {{total}} m²",
+      "title": "Dimensiones medidas",
+      "lead": "El área total es la suma de estas habitaciones: nunca se teclea.",
+      "removeRow": "Eliminar la habitación {{n}}"
     },
     "save": "Guardar y completar",
     "saving": "Guardando…",
@@ -472,7 +497,9 @@
       "scanner": "Escáner asignado",
       "schedule": "Fecha de la visita",
       "unassigned": "— Sin asignar —",
-      "view": "Ver ficha"
+      "view": "Ver ficha",
+      "scannerFor": "Escáner asignado al expediente {{exp}}",
+      "scheduleFor": "Fecha de la visita del expediente {{exp}}"
     },
     "users": {
       "title": "Usuarios",
@@ -480,13 +507,19 @@
       "name": "Nombre",
       "email": "Correo",
       "phone": "Teléfono",
-      "role": "Rol"
+      "role": "Rol",
+      "roleFor": "Rol de {{name}}"
     },
     "errors": {
       "load": "No se pudieron cargar los datos.",
       "assign": "No se pudo asignar el escáner.",
       "schedule": "No se pudo agendar la visita.",
       "role": "No se pudo cambiar el rol."
+    },
+    "saved": {
+      "assign": "Escáner actualizado.",
+      "schedule": "Visita agendada.",
+      "role": "Rol actualizado."
     }
   }
 }

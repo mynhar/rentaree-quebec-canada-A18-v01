@@ -1,0 +1,15 @@
+/*********************************************************************************
+/*********************************************************************************
+framer-motion
+npm i framer-motion
+prompt: Quiero el motor de Motion sin React, el paquete motion API imperativa vanilla (animate(), scroll(), inView()) que funcionaría en Angular.
+npm install motion ==> instalación para Angular.
+
+UI/UX Pro Max *=> le enseña a claude como diseñar. No fue hecho pensado para Argular.
+Claude Code para diseño, skills. Es una base de datos de diseño.
+/UI UX Pro Max Skill * No esta pensada para angular.
+
+Instalar:
+npm install -g ui-ux-pro-max-cli
+cd /ruta/a/tu/proyecto
+uipro init --ai claude

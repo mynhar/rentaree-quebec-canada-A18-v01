@@ -33,7 +33,7 @@ Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. T
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
 - [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth`) and `roleGuard(allowed[])` factory (session + role check → `/quebec-city`). Both `await auth.whenReady()` first.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
-- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist).
+- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below).
 
 **Features:** `landing/`, `auth/`, `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail`), `scanning/` (scanner panel), `admin/` (roles + scanner assignment).
 
@@ -67,17 +67,83 @@ Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. T
   narrow the rows. Don't "fix" that by adding client-side owner filtering; it would be redundant and would
   mask a missing policy.
 
-## Visual system
+## Visual system — "Teal Trust Marketplace"
 
-Tokens live in [src/styles.css](src/styles.css). **Always use them; never invent colors or fonts.**
+Tokens live in [src/styles.css](src/styles.css). **Always use them; never invent colors, fonts or
+spacing.** The file starts with a comment block explaining the intent — read it before changing tokens.
 
-- Palette: cool paper (`--paper`), graphite ink (`--ink`), a single **slate-blue accent `#1F4E6B`**
-  (`--accent`) used **sparingly** (primary buttons and little else).
-- Fonts: **Space Grotesk** (headings), **Inter** (body), **Space Mono** (data: prices, expedientes, dimensions).
-- **Architectural** aesthetic: line floor plans, dimension ticks, measurement marks. Sober and minimal.
-- **Hard rule: nothing that looks templated or "AI-generated."** Avoid the cliché of cream background +
-  high-contrast serif + terracotta accent, purple gradients, and emoji-as-icons.
-- Reusable classes already defined: `.btn`, `.btn--primary`, `.btn--ghost`, `.btn--block`, `.input`.
+**Two colour signals with non-overlapping jobs. Do not blur them:**
+
+- `--accent` (teal `#0F766E`) = **action**. Primary buttons, active states, links. Nothing else.
+- `--trust` (blue `#0369A1`) = **verified/measured**. Reserved **solely** for the differentiator: the 3D
+  tour badge and the measured-rooms line. If trust-blue starts appearing on ordinary UI it stops meaning
+  anything, and the one thing that separates Rentaree from Centris disappears into the noise.
+
+Neutrals are **warm stone** (`--paper #FAFAF9`, `--surface`, `--surface-2`, `--ink`/`--ink-2`/`--ink-3`,
+`--line`/`--line-2`/`--line-strong`). The background is deliberately near-white and **not tinted** —
+a coloured surface contaminates the property photos, which are the actual content.
+
+- Fonts: **Plus Jakarta Sans** (`--font-display`, headings), **Inter** (`--font-body`), **IBM Plex Mono**
+  (`--font-mono`: prices, expedientes, dimensions — anything measured).
+- **Dark mode** ships via `@media (prefers-color-scheme: dark)` on `:root`, plus `color-scheme: light dark`.
+  Never hard-code `#fff`/`rgba(255,255,255,…)`; use `--surface`, or `--scrim`/`--scrim-ink` for the
+  translucent overlays on top of photos.
+- **Architectural** aesthetic: line floor plans, dimension ticks, measurement marks. Sober, roomy,
+  photo-first. Rounded cards (`--radius-lg`), generous `--space-*`.
+- **Hard rule: nothing that looks templated or "AI-generated."** No cream + high-contrast serif +
+  terracotta, no purple gradients, no emoji as icons — inline SVG only (stroke `currentColor`,
+  `stroke-width="2"`, `aria-hidden="true"`).
+- **Accessibility is part of the token layer, not an afterthought:** body text is 16px (`--text-base`),
+  every interactive element clears 44×44px (`--touch`) — compact controls keep the tap area with a
+  centred `::after`, never by shrinking it — control borders use `--line-strong` (≥3:1, WCAG 1.4.11),
+  and `styles.css` ends with a mandatory `prefers-reduced-motion` block.
+
+**Shared primitives — reuse, never redefine locally.** Duplicating one of these in a component's inline
+styles is how the drift happened (`.msg` had five different-looking copies before it was promoted):
+`.btn` (+ `--primary`/`--ghost`/`--sm`/`--block`), `.input`, `.field` (+ `__label`/`__hint`/`__error`),
+`.chip` (+ `__count`/`.is-on`), `.tag` (the non-clickable twin of `.chip` — never put `.chip` on a
+`<span>`, it inherits the pointer cursor and a 44px tap area that would cover its neighbours), `.seg`
+(segmented control, `button.is-on`), `.badge` (+ `--trust`/`--muted`/`--ok`), `.msg` (+ `--error`/`--ok`),
+`.panel`, `.table`, `.mark` (+ `__tick`, the logo), `.skip`, `.scrim`, `.sr-only`, `.tap-44`,
+`.mono-label`. Active state is always the class `.is-on`.
+
+A component's inline `styles` should carry **layout, density and one-off decoration only**. If you find
+yourself restating a border, a radius, a font or a state colour, the primitive is what needs changing.
+`.msg` deliberately carries **no margin** — spacing belongs to whoever places it.
+
+**Status colour follows meaning, not convenience.** `--accent` is action, so a *state* pill never uses it:
+finished is `.badge--ok` (`--ok`), pending is `.badge--muted`. Same reasoning as the accent/trust split.
+
+**Feedback must be announced, and a live region has to pre-exist.** A `role="status"`/`role="alert"`
+element created in the same change-detection pass as its text is usually not announced. So the container
+is always in the DOM and only the content sits inside the `@if`; `.msg:empty { display: none }` keeps the
+empty one from leaving a gap. (`:empty` works because Angular's default `preserveWhitespaces: false`
+strips whitespace-only text nodes.) Anything that writes to the DB with no confirm button — the admin's
+assign-scanner / schedule / change-role — must set an acknowledgment key.
+
+**Errors are identified in text, never by colour alone** (WCAG 1.4.1 / 3.3.1). The form's `errorFor(ctrl)`
+returns a *key*; the field renders `.field__error` with an `id` that the input points to via
+`aria-describedby`, plus `aria-invalid`. A red border on its own is not an error message.
+
+**Motion goes through [core/util/motion.ts](src/app/core/util/motion.ts) — never `import 'motion'` directly.**
+`cargarAnimate()` checks `prefers-reduced-motion` *before* the dynamic `import()`, so a user who asks for
+reduced motion never even downloads the library, and the dynamic import keeps it out of the initial
+bundle (it lands in a ~22 kB lazy chunk). Use `aparecer(elements, { escalonado, desplazamiento })` for
+entrances; it no-ops when motion is reduced or the list is empty. Animate **only** `opacity` and
+`transform`. Durations and easing come from the `MOTION` constant. Stagger is capped deliberately
+(the property list animates the first 10 cards) — staggering fifty turns a signal into a wait.
+Elements are obtained with signal queries (`viewChild`/`viewChildren`) read inside an `effect()`, which
+therefore runs after render.
+
+**Repeated controls need individual accessible names.** Six identical selects in a table all announce as
+"combo box"; each carries an `aria-label` naming its row (`admin.users.roleFor` → "Role of Marie
+Tremblay"). A container that scrolls horizontally needs `tabindex="0" role="region"` or it is unreachable
+without a mouse (WCAG 2.1.1) — that is what `.scroller` is for in the admin tables.
+
+**Tabs implement the full WAI-ARIA pattern or don't claim to be tabs.** `role="tablist"` obliges
+`aria-selected`, `aria-controls`, roving `tabindex` (0 on the active tab, -1 on the rest) and left/right
+arrow keys, with focus following the selection. Panels get `tabindex="0"` only when they contain no
+focusable element — the admin panels contain selects, so they must not have it.
 
 ## i18n (trilingual: FR default, EN, ES)
 
@@ -121,6 +187,10 @@ missing, extract every `t('…')` literal from `src/app` and check it resolves i
 - **Standalone components only.** Templates and styles are written inline in the `@Component` decorator. Use Angular control-flow syntax (`@if`, `@for`, `@switch`), not `*ngIf`/`*ngFor`.
 - **Signals over RxJS for component/service state.** Use `inject()`, not constructor DI. Use `input()`/`output()`, not the `@Input()`/`@Output()` decorators.
 - Reactive forms. For `disabled` controls, read with `getRawValue()` — `.value` omits them.
+- **Never write a backtick inside an inline `template`/`styles` string**, not even in an HTML or CSS
+  comment. It closes the template literal and the compiler reports a nonsensical error somewhere else
+  (`TS2304: Cannot find name 'styles'`). Write `role=status`, not the code-quoted form.
+- A `<button>` may only contain phrasing content — no `<div>`/`<p>` inside a disclosure toggle.
 - **The UI is trilingual (see i18n below); the code is Spanish.** Identifiers, comments, route paths (`/completar-perfil`, `/escaner`) and DB enum values (`cliente`, `disponible`) stay in Spanish. Match the surrounding language when editing a file — but never hard-code a user-visible string.
 - The app was built in numbered phases ("Fase 1…8"); some comments still reference them.
 
@@ -151,3 +221,22 @@ request (that lives in the scanner panel afterwards), and submits `update()` ins
 the `properties_update` RLS policy, used only to show or hide the Edit button** — the database is what
 actually authorizes. Verified against the live DB: the owner's update touches 1 row; a non-owner
 non-admin's update touches 0.
+
+### GUI redesign — shipped in four phases
+
+The "Teal Trust Marketplace" system above is the result; it replaced a UI that had drifted into ad-hoc
+boxes and duplicated styles. All four phases are done:
+
+1. **Foundations + P0** — token layer rewritten in `styles.css`, shared primitives extracted, dark mode,
+   44px touch targets, the 3D-tour signal on the property card.
+2. **Landing** — hero, "what a listing includes" block, primitives adopted.
+3. **Detail + form** — per-field error text with `aria-describedby`, persistent live regions,
+   sticky action bar, `.block` turned into a card.
+4. **Scanner + admin + motion** — the scanner accordion became a real keyboard disclosure
+   (`<h2><button aria-expanded aria-controls>`), per-cell labels on the dimensions grid (the desktop
+   header row is hidden below 720px, so the cells need their own `<label for>`), the trust badge on the
+   dimensions block itself, acknowledgments for admin's instant saves, `aria-label`s on repeated
+   controls, `.scroller` on the tables, the full tabs pattern, and `core/util/motion.ts`.
+
+The scanner's dimensions block is where the differentiator is *produced*, so it is marked with
+`.badge--trust` and states the rule in words: the total area is the sum of the rooms, never typed.

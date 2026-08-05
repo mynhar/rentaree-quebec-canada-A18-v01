@@ -40,6 +40,12 @@ export interface PropertyCardMedia {
 
 export interface PropertyCard extends Property {
   property_media?: PropertyCardMedia[];
+  /**
+   * Solo los ids: basta para saber cuántas habitaciones se midieron en el
+   * escaneo y poder anunciarlo en la tarjeta. Es el diferenciador del producto,
+   * así que tiene que verse ya en el listado, no solo en la ficha.
+   */
+  property_dimensions?: { id: string }[];
 }
 
 /** Propiedad completa para la ficha: con medios y dimensiones. */
@@ -95,7 +101,7 @@ export class PropertyService {
   async search(filters: PropertyFilters, userId: string | null): Promise<PropertyCard[]> {
     let q = this.sb
       .from('properties')
-      .select('*, property_media(storage_path, media_type, sort_order, embed_url)')
+      .select('*, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)')
       .order('created_at', { ascending: false });
 
     if (filters.onlyMine && userId) {
@@ -130,7 +136,7 @@ export class PropertyService {
   ): Promise<PropertyCard[]> {
     const { data, error } = await this.sb
       .from('properties')
-      .select('*, property_media(storage_path, media_type, sort_order, embed_url)')
+      .select('*, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)')
       .eq('status', 'disponible')
       .neq('id', property.id)
       .order('created_at', { ascending: false })

@@ -1,0 +1,44 @@
+Rediseñar la interfaz gráfica (GUI) del proyecto.
+Se requiere un enfoque estructurado para mejorar la experiencia visual y la interacción.
+Rediseñar la Interfaz segun las skills; ui-ux-pro-max, motion.
+
+
+-----------------------------------------------------------------------------------------------------------
+Rediseñar la interfaz gráfica (GUI) del proyecto.
+Se requiere un enfoque estructurado para mejorar la experiencia visual y la interacción.
+Soltar el sistema bloqueado y hacer un rediseño completo desde cero.
+Dirección totalmente nueva + limpiar restos primero.
+Rediseñar la Interfaz segun las skills; ui-ux-pro-max, motion.
+
+Aplicacion Web Rentaree.
+Eres un diseñador de productos web senior con experiencia en UX/UI.
+Quiero que mejores el diseño de mi aplicación web.
+Contexto de la aplicacion:
+Rentaree es una aplicación web para alquilar y publicar propiedades en Quebec, Canadá.
+Es un marketplace que se distingue de un portal inmobiliario normal: cada anuncio muestra no solo fotos, sino también un recorrido 3D (embed de Matterport) y las dimensiones reales de cada habitación, extraídas del propio escaneo 3D.
+Además, se ofrece un servicio de escaneo 3D a los propietarios.
+La landing lo resume: "Decisiones informadas: la plataforma que conecta a propietarios con clientes"
+
+Mercado objetivo (a quién debería venderse / posicionarse)
+- Propietarios residenciales en zonas urbanas (arranca en Montreal) que quieren poner su propiedad en alquiler.
+- Empresas de escaneo 3D / peritaje que actúan neutrales.
+- Encaja en pequeño comercia
+
+Usuarios:
+El Cliente publica y alquila propiedades. Clientes(propietarios), Clientes que busquen propiedades para alquilar.
+El Escáner hace el escaneo 3D e ingresa las dimensiones de las habitaciones (el área total se calcula como la suma, nunca se escribe a mano).
+El Administrador gestiona roles y asigna escáneres.
+
+Problema principal: La organizacion y el diseño son aburridos, no es agradable a la vista. Debe mejorar.
+Analiza el diseño y propón mejoras concretas en estas áreas:
+- jerarquía visual,
+- tipografía,
+- paleta de colores,
+- espaciado,
+- consistencia de componentes,
+- accesibilidad,
+- y experiencia móvil.
+Para cada sugerencia: explica el problema, propón la solución y justifica por qué mejora la experiencia.
+Prioriza las mejoras de mayor impacto.
+Si te comparto código o capturas, básate en eso; si no, hazme las preguntas necesarias antes de asumir.
+
