@@ -6,7 +6,7 @@ import { UserRole } from '../models/database.types';
 /**
  * Guard por rol. Uso en las rutas:
  *   canActivate: [roleGuard(['escaner', 'administrador'])]
- * Sin sesión -> /auth. Con sesión pero sin rol permitido -> /quebec-city.
+ * Sin sesión -> /auth. Con sesión pero sin rol permitido -> /mapa.
  */
 export function roleGuard(allowed: UserRole[]): CanActivateFn {
   return async () => {
@@ -22,6 +22,6 @@ export function roleGuard(allowed: UserRole[]): CanActivateFn {
     const role = auth.role();
     return role && allowed.includes(role)
       ? true
-      : router.createUrlTree(['/quebec-city']);
+      : router.createUrlTree(['/mapa']);
   };
 }

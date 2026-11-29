@@ -24,7 +24,8 @@
     "main": "Navigation principale",
     "account": "Mon compte",
     "publish": "Publier",
-    "skip": "Aller au contenu"
+    "skip": "Aller au contenu",
+    "liveMap": "Carte vivante"
   },
   "roles": {
     "cliente": "Client",
@@ -598,5 +599,80 @@
   },
   "brand": {
     "tagline": "Location · Québec"
+  },
+  "liveMap": {
+    "title": "Carte vivante",
+    "mapLabel": "Carte des propriétés à louer",
+    "rail": {
+      "sub": "{{province}} · {{count}} à louer",
+      "overview": "Vue d'ensemble",
+      "overviewSub": "Toutes les propriétés",
+      "forRent": "{{count}} à louer",
+      "listTitle": "Propriétés à louer",
+      "empty": "Aucune propriété à afficher pour l'instant."
+    },
+    "clock": {
+      "label": "Horloge de Montréal",
+      "play": "Lecture",
+      "pause": "Pause",
+      "speed": "Vitesse",
+      "live": "Direct",
+      "backLive": "Revenir à l'heure réelle",
+      "light": "Lumière",
+      "lightNow": "Lumière : {{mode}}. Changer"
+    },
+    "light": {
+      "auto": "Automatique (soleil de Montréal)",
+      "dia": "Jour",
+      "dorada": "Heure dorée",
+      "noche": "Nuit"
+    },
+    "today": {
+      "title": "Aujourd'hui",
+      "visits": "{{count}} visites",
+      "visitsOne": "1 visite",
+      "news": "{{count}} nouveautés",
+      "newsOne": "1 nouveauté",
+      "empty": "Rien de prévu aujourd'hui.",
+      "scan": "Numérisation 3D · {{time}}",
+      "inProgress": "En cours",
+      "newListing": "Nouvelle annonce",
+      "next": "Prochaine visite {{when}} · {{address}}",
+      "pendAdmin": "demandes de numérisation à assigner",
+      "pendScanner": "visites de numérisation à réaliser"
+    },
+    "sheet": {
+      "open": "Voir la fiche",
+      "rooms": "Pièces mesurées"
+    },
+    "tl": {
+      "label": "Journée à Montréal",
+      "time": "Heure affichée sur la carte",
+      "dawn": "Aube",
+      "morning": "Matin",
+      "noon": "Midi",
+      "afternoon": "Après-midi",
+      "dusk": "Crépuscule",
+      "night": "Nuit",
+      "sun": "Lever du soleil à {{rise}}, coucher à {{set}}."
+    },
+    "nav": {
+      "label": "Commandes de la carte",
+      "zoomIn": "Zoomer",
+      "zoomOut": "Dézoomer",
+      "rotateLeft": "Pivoter à gauche",
+      "rotateRight": "Pivoter à droite"
+    },
+    "tour": {
+      "start": "Visite guidée",
+      "stop": "Arrêter",
+      "resume": "Reprendre",
+      "step": "Visite guidée · {{n}}/{{total}}",
+      "introFoot": "{{count}} propriétés à louer, chacune avec ses photos et, une fois numérisée, sa visite 3D et les dimensions réelles de chaque pièce.",
+      "outroFoot": "Choisissez une propriété sur la carte pour voir sa fiche."
+    },
+    "errors": {
+      "load": "Impossible de charger les propriétés de la carte."
+    }
   }
 }

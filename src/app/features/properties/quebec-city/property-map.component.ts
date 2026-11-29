@@ -13,37 +13,12 @@ import maplibregl from 'maplibre-gl';
 import { PropertyCard } from '../property.service';
 import { DEFAULT_MAP_CENTER } from '../../../core/config/constants';
 import { buildAddress, formatCAD } from '../../../core/util/format';
+import { cargarHojaMaplibre } from '../../../core/util/maplibre-css';
 
 // Estilo vectorial gratuito y sin API key (color completo: agua, parques,
 // vías por tipo y edificios en 3D al acercar).
 // Alternativa de producción: MapTiler con tu propia key.
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-
-/**
- * maplibre-gl.css (70 kB) no va en el CSS global: angular.json lo emite como
- * paquete aparte sin inyectar ("inject": false) y el mapa lo pide la primera
- * vez que se pinta, así que la landing y las pantallas sin mapa no lo bajan.
- */
-let hojaMaplibre: Promise<void> | undefined;
-
-function cargarHojaMaplibre(): Promise<void> {
-  return (hojaMaplibre ??= new Promise<void>((resolve) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = new URL('maplibre.css', document.baseURI).href;
-    link.onload = () => resolve();
-    // Sin la hoja el mapa se pinta igual, peor vestido: no se bloquea, y el
-    // próximo mapa lo vuelve a intentar.
-    link.onerror = () => {
-      link.remove();
-      hojaMaplibre = undefined;
-      resolve();
-    };
-    // Delante de las demás hojas, como cuando era global: las reglas de este
-    // componente (sin encapsulación) ganan a las de MapLibre a igual especificidad.
-    document.head.insertBefore(link, document.head.querySelector('link[rel="stylesheet"], style'));
-  }));
-}
 
 @Component({
   selector: 'app-property-map',

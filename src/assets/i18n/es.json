@@ -24,7 +24,8 @@
     "main": "Navegación principal",
     "account": "Mi cuenta",
     "publish": "Publicar",
-    "skip": "Ir al contenido"
+    "skip": "Ir al contenido",
+    "liveMap": "Mapa vivo"
   },
   "roles": {
     "cliente": "Cliente",
@@ -598,5 +599,80 @@
   },
   "brand": {
     "tagline": "Alquiler · Quebec"
+  },
+  "liveMap": {
+    "title": "Mapa vivo",
+    "mapLabel": "Mapa de inmuebles en alquiler",
+    "rail": {
+      "sub": "{{province}} · {{count}} en alquiler",
+      "overview": "Vista general",
+      "overviewSub": "Todos los inmuebles",
+      "forRent": "{{count}} en alquiler",
+      "listTitle": "Inmuebles en alquiler",
+      "empty": "Todavía no hay inmuebles para mostrar."
+    },
+    "clock": {
+      "label": "Reloj de Montréal",
+      "play": "Reproducir",
+      "pause": "Pausa",
+      "speed": "Velocidad",
+      "live": "En vivo",
+      "backLive": "Volver a la hora real",
+      "light": "Luz",
+      "lightNow": "Luz: {{mode}}. Cambiar"
+    },
+    "light": {
+      "auto": "Automática (sol de Montréal)",
+      "dia": "Día",
+      "dorada": "Hora dorada",
+      "noche": "Noche"
+    },
+    "today": {
+      "title": "Hoy",
+      "visits": "{{count}} visitas",
+      "visitsOne": "1 visita",
+      "news": "{{count}} novedades",
+      "newsOne": "1 novedad",
+      "empty": "Nada programado para hoy.",
+      "scan": "Escaneo 3D · {{time}}",
+      "inProgress": "En curso",
+      "newListing": "Nuevo anuncio",
+      "next": "Próxima visita {{when}} · {{address}}",
+      "pendAdmin": "solicitudes de escaneo por asignar",
+      "pendScanner": "visitas de escaneo por realizar"
+    },
+    "sheet": {
+      "open": "Ver la ficha",
+      "rooms": "Habitaciones medidas"
+    },
+    "tl": {
+      "label": "Día en Montréal",
+      "time": "Hora mostrada en el mapa",
+      "dawn": "Amanecer",
+      "morning": "Mañana",
+      "noon": "Mediodía",
+      "afternoon": "Tarde",
+      "dusk": "Atardecer",
+      "night": "Noche",
+      "sun": "Salida del sol a las {{rise}}, puesta a las {{set}}."
+    },
+    "nav": {
+      "label": "Controles del mapa",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "rotateLeft": "Girar a la izquierda",
+      "rotateRight": "Girar a la derecha"
+    },
+    "tour": {
+      "start": "Visita guiada",
+      "stop": "Detener",
+      "resume": "Reanudar",
+      "step": "Visita guiada · {{n}}/{{total}}",
+      "introFoot": "{{count}} inmuebles en alquiler, cada uno con sus fotos y, una vez escaneado, su recorrido 3D y las dimensiones reales de cada habitación.",
+      "outroFoot": "Elija un inmueble en el mapa para ver su ficha."
+    },
+    "errors": {
+      "load": "No se pudieron cargar los inmuebles del mapa."
+    }
   }
 }

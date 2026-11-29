@@ -26,23 +26,31 @@ Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. T
 
 **Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
-There is no app shell: the authenticated nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each post-login screen imports and places itself** (role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new authenticated screen must add `AppHeaderComponent` to its `imports`.
+There is no app shell: the authenticated nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each post-login screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new authenticated screen must add `AppHeaderComponent` to its `imports`.
 
-**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`.
+**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
+OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's redirect allowlist must include `/mapa`.
 
 **`core/` = cross-cutting singletons, `features/` = routed screens.**
 - [core/supabase/supabase.service.ts](src/app/core/supabase/supabase.service.ts) — single `SupabaseClient` (PKCE flow, `detectSessionInUrl` for OAuth redirects). Everything else reaches Supabase through `inject(SupabaseService).client`.
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
-- [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth`) and `roleGuard(allowed[])` factory (session + role check → `/quebec-city`). Both `await auth.whenReady()` first.
+- [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth`) and `roleGuard(allowed[])` factory (session + role check → `/mapa`). Both `await auth.whenReady()` first.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
-- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`.
+- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`.
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
-**Features:** `landing/`, `auth/`, `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model), `scanning/` (scanner panel), `admin/` (roles, scanner assignment, `schedule-dialog`).
+**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (roles, scanner assignment, `schedule-dialog`).
 
 **Map and geocoding are deliberately key-free**, and each choice carries a constraint:
-- [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) uses **maplibre-gl** with the free OpenFreeMap `liberty` style. Pins are `<button>`s with an `aria-label` (price · address); their visuals sit on an inner span, because scaling the marker element itself would break MapLibre's positioning. It is the one imperative corner of the app: markers are held in a `Map` and re-rendered by `effect()`s watching the `properties`/`selectedId` inputs, so it must tear itself down in `ngOnDestroy`. It sets `ViewEncapsulation.None` in order to style MapLibre's own DOM.
-- **`maplibre-gl.css` (70 kB) is loaded only where a map is shown.** `angular.json` emits it as a non-injected style bundle (`"bundleName": "maplibre", "inject": false`, build target only), served unhashed at `/maplibre.css`. The map component inserts a `<link>` for it once, before creating the first map, and places it *ahead* of every other stylesheet so its own overrides keep winning. Code that needs MapLibre's CSS must go through that component.
+- Two maps use **maplibre-gl**: the listing's [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) and the Carte vivante's [live-map.component.ts](src/app/features/live-map/live-map.component.ts).
+  Both use the free OpenFreeMap `liberty` style.
+  - Pins are `<button>`s with an `aria-label` (price · address). Their visuals sit on inner children,
+    because MapLibre positions the marker element itself with `transform`; scaling it would break that.
+  - They are the imperative corners of the app. Markers are held in a `Map` and re-rendered by
+    `effect()`s watching the `properties`/`selectedId` inputs, so each map must tear itself down in
+    `ngOnDestroy`.
+  - Both set `ViewEncapsulation.None` in order to style MapLibre's own DOM.
+- **`maplibre-gl.css` (70 kB) is loaded only where a map is shown.** `angular.json` emits it as a non-injected style bundle (`"bundleName": "maplibre", "inject": false`, build target only), served unhashed at `/maplibre.css`. `cargarHojaMaplibre()` in [maplibre-css.ts](src/app/core/util/maplibre-css.ts) inserts a `<link>` for it once and resolves when it has loaded; both map components await it before creating the map. It places the link *ahead* of every other stylesheet so the components' own overrides keep winning. A new map must await it too.
 - [geocoding.service.ts](src/app/core/util/geocoding.service.ts) uses **Nominatim**, which permits at most 1 request/second. That is why the property form only geocodes on an explicit "buscar coordenadas" button press, never on keystroke. Preserve that, or swap the provider.
 - Properties with null `latitude`/`longitude` simply have no pin; `DEFAULT_MAP_CENTER` (Montréal) is the fallback center.
 
@@ -166,6 +174,8 @@ datepicker locale in sync with the language.
     Clickable filters use `mat-chip-option`, never `.chip`.
   - `.trust` is the verified/measured badge.
   - `.msg` (+ `--error`/`--ok`) carries no margin; spacing belongs to whoever places it.
+- Floating panels over a map: `.glass` (translucent cream + blur + `--shadow-float`; solid under
+  `prefers-reduced-transparency`). Keyboard hints: `.kbd`, hidden on `(pointer: coarse)`.
 - Utilities: `.sr-only`, `.skip`, `.tap-44`, `.tnum`.
 - Icons are inline SVG only, as `svg.i` (1.5 stroke, `currentColor`, `aria-hidden`): no emoji, no icon font.
 - A component's inline `styles` carry layout, density and one-off decoration only.
@@ -219,6 +229,47 @@ so in a note. The Matterport tour stays a separate tab.
 - **Fullscreen** uses the Fullscreen API where it exists. On iPhone it falls back to CSS (`html.fm-open`),
   which also neutralises the `z-index` stacking context of the active `mat-tab` body.
 - **Teardown.** `ngOnDestroy` disposes every geometry, material and texture.
+
+**Carte vivante** ([features/live-map/](src/app/features/live-map/), route `/mapa`, the post-login landing).
+Its layout follows the owner's reference (`agencia-inmobiliaria`, `#map`): a full-bleed map with floating `.glass`
+panels. The reference's village is a fictional Three.js scene; here it is the real city in MapLibre, with the
+liberty style's 3D buildings from zoom 14.
+- **Pieces.** [live-map-page.component.ts](src/app/features/live-map/live-map-page.component.ts) owns the data and
+  the layout. Its children are:
+  - `app-live-map`: the map, pins, camera and light;
+  - `app-lm-rail`: the property list, styled like the reference's "Biens de l'agence"; a swipe strip on mobile;
+  - `app-lm-clock`;
+  - `app-lm-today`: today's scans, new listings, the next visit, and a role-specific call to action;
+  - `app-lm-sheet`: the selected property; a bottom sheet on mobile;
+  - `app-lm-timeline`: the day line.
+- **Live clock.** `RelojMapa` ([reloj.ts](src/app/features/live-map/reloj.ts)) is provided by the page, not
+  root, so every visit starts live.
+  - It follows Montréal time (`America/Toronto`), never the browser's zone. Anything shown next to it (today's
+    visits, the next visit) is formatted in that zone too.
+  - It can be paused, sped up (×60/×300), or scrubbed on the timeline, which is a `role=slider`.
+  - `solMontreal()` approximates sunrise and sunset (NOAA). The phase (day, golden hour, night) drives
+    `map.setLight()` and a multiply tint over the canvas. A light mode forced by hand uses a representative sun
+    position, not the real one.
+- **Camera and padding.** The floating panels are expressed as map padding: the page computes `relleno()` for
+  the current layout.
+  - `volarA()`/`verTodo()` receive the *final* padding and pass it to `flyTo`, because a separate `easeTo` for
+    the padding would cancel the flight.
+  - The padding effect waits for `moveend` before easing.
+- **Guided tour** (T): an intro, one stop per property (fly in, slow orbit), and an outro. Its caption has a
+  progress bar and a `role=status` line. It pauses with the clock button and stops with Esc.
+- **Keyboard shortcuts** are bound on `<main>` only, so they never fire while focus is elsewhere (WCAG 2.1.4):
+  - 1–9 pick a property; O = overview; Z/X zoom; Q/E rotate; T = tour; N = light; Esc closes;
+  - each city gets a free first-letter key.
+- Data is `search(EMPTY_FILTERS)` + `listRequests()`, narrowed by RLS like everywhere else.
+- **Live updates (Supabase Realtime).** The page subscribes to Postgres Changes on `properties`,
+  `property_media` and `scan_requests`.
+  - **An event is a signal, never data.** It schedules one debounced reload (600 ms) through the normal API,
+    so what is drawn still passes through RLS. If the open property was touched, its sheet is refetched too.
+    Realtime itself only delivers rows the user can read.
+  - **Each visit uses a unique channel name.** supabase-js returns an existing channel with the same name,
+    and the previous visit's channel may still be closing, so `.on()` would throw.
+  - **Fallbacks.** After a reconnect it reloads once. It also reloads when the tab becomes visible after
+    60 s, because a hidden tab can lose the socket.
 
 ## i18n (trilingual: FR default, EN, ES)
 
@@ -278,6 +329,10 @@ adding its subkey by hand in all three files.
 Project ref `tynndbmnxeuhqasyppnq`. URL and anon key are committed in [environment.ts](src/environments/environment.ts) / [environment.development.ts](src/environments/environment.development.ts) (the anon key is public by design; rely on Row Level Security for authorization). When changing tables, update both the DB and `database.types.ts`.
 
 Tables: `profiles`, `properties`, `property_media`, `property_dimensions`, `scan_requests`, `expediente_counters`.
+Realtime publication (`supabase_realtime`): `properties`, `property_media`, `scan_requests` (migration
+`realtime_carte_vivante`). `property_dimensions` is left out on purpose: `saveDimensions()` ends by updating
+`properties.area`, which already fires an event. A table added there must have RLS with a `SELECT` policy,
+because Realtime filters each subscriber's events with it.
 Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
 
 ## Roadmap
@@ -326,3 +381,5 @@ screen became:
   - A KPI strip, and `mat-tab-group` with `mat-table` (sticky first column; stacked cards on mobile).
   - Per-row `mat-select`s that save instantly, with the self-role locked.
   - A schedule dialog with a datepicker and 30-minute time slots.
+- **Carte vivante (2026-11-29):** a new post-login landing at `/mapa` (see the visual system). The header gained
+  its "Carte vivante" link.

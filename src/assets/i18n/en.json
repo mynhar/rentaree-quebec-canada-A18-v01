@@ -24,7 +24,8 @@
     "main": "Main navigation",
     "account": "My account",
     "publish": "Publish",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "liveMap": "Live map"
   },
   "roles": {
     "cliente": "Client",
@@ -598,5 +599,80 @@
   },
   "brand": {
     "tagline": "Rentals · Québec"
+  },
+  "liveMap": {
+    "title": "Live map",
+    "mapLabel": "Map of properties for rent",
+    "rail": {
+      "sub": "{{province}} · {{count}} for rent",
+      "overview": "Overview",
+      "overviewSub": "All properties",
+      "forRent": "{{count}} for rent",
+      "listTitle": "Properties for rent",
+      "empty": "No properties to show yet."
+    },
+    "clock": {
+      "label": "Montréal clock",
+      "play": "Play",
+      "pause": "Pause",
+      "speed": "Speed",
+      "live": "Live",
+      "backLive": "Back to real time",
+      "light": "Light",
+      "lightNow": "Light: {{mode}}. Change"
+    },
+    "light": {
+      "auto": "Automatic (Montréal sun)",
+      "dia": "Day",
+      "dorada": "Golden hour",
+      "noche": "Night"
+    },
+    "today": {
+      "title": "Today",
+      "visits": "{{count}} visits",
+      "visitsOne": "1 visit",
+      "news": "{{count}} new",
+      "newsOne": "1 new",
+      "empty": "Nothing scheduled today.",
+      "scan": "3D scan · {{time}}",
+      "inProgress": "In progress",
+      "newListing": "New listing",
+      "next": "Next visit {{when}} · {{address}}",
+      "pendAdmin": "scan requests to assign",
+      "pendScanner": "scan visits to do"
+    },
+    "sheet": {
+      "open": "View listing",
+      "rooms": "Measured rooms"
+    },
+    "tl": {
+      "label": "Day in Montréal",
+      "time": "Time shown on the map",
+      "dawn": "Dawn",
+      "morning": "Morning",
+      "noon": "Noon",
+      "afternoon": "Afternoon",
+      "dusk": "Dusk",
+      "night": "Night",
+      "sun": "Sunrise at {{rise}}, sunset at {{set}}."
+    },
+    "nav": {
+      "label": "Map controls",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "rotateLeft": "Rotate left",
+      "rotateRight": "Rotate right"
+    },
+    "tour": {
+      "start": "Guided tour",
+      "stop": "Stop",
+      "resume": "Resume",
+      "step": "Guided tour · {{n}}/{{total}}",
+      "introFoot": "{{count}} properties for rent, each with its photos and, once scanned, its 3D tour and the real dimensions of every room.",
+      "outroFoot": "Pick a property on the map to see its listing."
+    },
+    "errors": {
+      "load": "The map's properties could not be loaded."
+    }
   }
 }

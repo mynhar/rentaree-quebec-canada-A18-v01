@@ -5,25 +5,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyCard, PropertyService, canEditProperty } from '../property.service';
 import { propertyTypeKey } from '../../../core/config/constants';
 import { buildAddress, formatCAD, formatNumber } from '../../../core/util/format';
-
-/**
- * Miniatura pública de un tour Matterport a partir de su URL de modelo
- * (…/show/?m=MODELID). Matterport expone un endpoint público de thumbnail.
- * Devuelve null si la URL no es de Matterport o no trae el id del modelo.
- */
-function matterportThumb(embedUrl: string | null | undefined): string | null {
-  if (!embedUrl) return null;
-  try {
-    const u = new URL(embedUrl);
-    if (!u.hostname.endsWith('matterport.com')) return null;
-    const id = u.searchParams.get('m');
-    return id
-      ? `https://my.matterport.com/api/v1/player/models/${id}/thumb?width=720&dimensions=1x1`
-      : null;
-  } catch {
-    return null;
-  }
-}
+import { matterportThumb } from './property-media';
 
 /**
  * Tarjeta de propiedad ("pcard" de la referencia): foto, ubicación en versalitas,

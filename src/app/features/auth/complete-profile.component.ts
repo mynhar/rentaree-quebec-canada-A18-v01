@@ -72,7 +72,7 @@ export class CompleteProfileComponent {
   private async guard(): Promise<void> {
     await this.auth.whenReady();
     if (!this.auth.needsProfileCompletion()) {
-      await this.router.navigate(['/quebec-city']);
+      await this.router.navigate(['/mapa']);
     }
   }
 
@@ -84,7 +84,7 @@ export class CompleteProfileComponent {
     this.busy.set(true);
     try {
       await this.auth.completeProfilePhone(this.form.getRawValue().phone);
-      await this.router.navigate(['/quebec-city']);
+      await this.router.navigate(['/mapa']);
     } finally {
       this.busy.set(false);
     }

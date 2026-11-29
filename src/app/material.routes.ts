@@ -67,6 +67,13 @@ export const MATERIAL_ROUTES: Routes = [
           ),
       },
       {
+        // Carte vivante: la pantalla de entrada tras el login.
+        path: 'mapa',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/live-map/live-map-page.component').then((m) => m.LiveMapPageComponent),
+      },
+      {
         path: 'quebec-city',
         canActivate: [authGuard],
         loadComponent: () =>

@@ -121,6 +121,11 @@ Ahora la jerarquía de títulos, las tablas y las pestañas del back-office, par
 '
 cargar maplibre-gl.css solo en la pantalla del mapa
 
+Al entrar a la aplicacion, despues de hacer loging, debe mostrar el mapa.
+La presentacion de esta pagina debe ser lo mas parecido posible a 'https://mynhar.github.io/agencia-inmobiliaria/#map'.
+Mapa = Mapa vivo
+Lista de propiedades debe mostrarce como se muestra la 'Inmuebles de la agencia'.
+
 
 
 

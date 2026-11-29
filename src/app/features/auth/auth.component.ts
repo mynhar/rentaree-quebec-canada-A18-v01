@@ -242,7 +242,7 @@ export class AuthComponent {
       const { email, password } = this.loginForm.getRawValue();
       const { error } = await this.auth.signInWithEmail(email, password);
       if (error) return this.showError(error.message);
-      await this.router.navigate(['/quebec-city']);
+      await this.router.navigate(['/mapa']);
     });
   }
 
@@ -263,7 +263,7 @@ export class AuthComponent {
       if (error) return this.showError(error.message);
 
       if (data.session) {
-        await this.router.navigate(['/quebec-city']);
+        await this.router.navigate(['/mapa']);
       } else {
         this.mode.set('login');
         this.noticeKey.set('auth.register.confirmEmail');

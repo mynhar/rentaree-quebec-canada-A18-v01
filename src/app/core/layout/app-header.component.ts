@@ -30,10 +30,14 @@ import { BrandComponent } from './brand.component';
       <a class="skip" href="#main">{{ t('nav.skip') }}</a>
 
       <header class="top">
-        <app-brand link="/quebec-city" [tagline]="true" />
+        <app-brand link="/mapa" [tagline]="true" />
 
         @if (auth.isAuthenticated()) {
           <nav class="modes" [attr.aria-label]="t('nav.main')">
+            <a routerLink="/mapa" routerLinkActive="on">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+              {{ t('nav.liveMap') }}
+            </a>
             <a routerLink="/quebec-city" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
               {{ t('nav.properties') }}
@@ -84,6 +88,10 @@ import { BrandComponent } from './brand.component';
 
       @if (auth.isAuthenticated()) {
         <nav class="tabbar" [attr.aria-label]="t('nav.main')">
+          <a routerLink="/mapa" routerLinkActive="on">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+            <span>{{ t('nav.liveMap') }}</span>
+          </a>
           <a routerLink="/quebec-city" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
             <span>{{ t('nav.properties') }}</span>

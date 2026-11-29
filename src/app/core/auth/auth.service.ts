@@ -95,7 +95,7 @@ export class AuthService {
     return this.sb.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/quebec-city`,
+        redirectTo: `${window.location.origin}/mapa`,
         queryParams: { access_type: 'offline', prompt: 'select_account' },
       },
     });
