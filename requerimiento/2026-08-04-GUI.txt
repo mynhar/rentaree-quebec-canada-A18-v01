@@ -42,3 +42,7 @@ Para cada sugerencia: explica el problema, propón la solución y justifica por 
 Prioriza las mejoras de mayor impacto.
 Si te comparto código o capturas, básate en eso; si no, hazme las preguntas necesarias antes de asumir.
 
+
+
+
+

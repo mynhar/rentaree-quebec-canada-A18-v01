@@ -11,7 +11,8 @@
     "back": "Retour",
     "loading": "Chargement…",
     "saving": "Enregistrement…",
-    "genericError": "Une erreur est survenue. Veuillez réessayer."
+    "genericError": "Une erreur est survenue. Veuillez réessayer.",
+    "close": "Fermer"
   },
   "nav": {
     "properties": "Propriétés",
@@ -19,7 +20,11 @@
     "scans": "Numérisations",
     "admin": "Admin",
     "newProperty": "Nouvelle propriété",
-    "signOut": "Déconnexion"
+    "signOut": "Déconnexion",
+    "main": "Navigation principale",
+    "account": "Mon compte",
+    "publish": "Publier",
+    "skip": "Aller au contenu"
   },
   "roles": {
     "cliente": "Client",
@@ -58,7 +63,8 @@
       "password": "Mot de passe",
       "firstName": "Prénom",
       "lastName": "Nom",
-      "phone": "Téléphone"
+      "phone": "Téléphone",
+      "showPassword": "Afficher le mot de passe"
     },
     "login": {
       "submit": "Se connecter",
@@ -73,7 +79,8 @@
       "email": "Saisissez un courriel valide.",
       "password": "Saisissez votre mot de passe.",
       "phone": "Saisissez un numéro de téléphone valide.",
-      "passwordMin": "Minimum 8 caractères."
+      "passwordMin": "Minimum 8 caractères.",
+      "required": "Ce champ est obligatoire."
     },
     "errors": {
       "invalidCredentials": "Courriel ou mot de passe incorrect.",
@@ -95,7 +102,7 @@
     "badge": "Intérieurs en 3D",
     "signIn": "Se connecter",
     "hero": {
-      "eyebrow": "Technologie 3D · Québec",
+      "eyebrow": "Décisions éclairées · Québec",
       "title1": "Louez en sachant",
       "title2": "exactement ce que vous louez.",
       "lead": "Chaque propriété comprend des photos, une visite 3D et les dimensions réelles de chaque pièce, extraites de la numérisation elle-même. Aucune surprise à l'arrivée.",
@@ -195,8 +202,10 @@
       "dims": {
         "k": "Dimensions réelles",
         "v": "Chaque pièce mesurée pendant la numérisation. La superficie totale en est la somme."
-      }
-    }
+      },
+      "total": "Superficie totale"
+    },
+    "motto": "La plateforme qui relie propriétaires et locataires."
   },
   "property": {
     "perMonth": "/mois",
@@ -210,7 +219,8 @@
       "otro": "Autre"
     },
     "search": {
-      "placeholder": "Ville, adresse ou quartier"
+      "placeholder": "Ville, adresse ou quartier",
+      "label": "Rechercher une propriété"
     },
     "filters": {
       "button": "Filtres",
@@ -220,12 +230,15 @@
       "min": "Min",
       "max": "Max",
       "clear": "Effacer les filtres",
-      "scanned": "Avec numérisation 3D"
+      "scanned": "Avec numérisation 3D",
+      "quick": "Filtres rapides",
+      "showResults": "Voir {{count}} résultats"
     },
     "results": "{{count}} résultats",
     "view": {
       "list": "Liste",
-      "map": "Carte"
+      "map": "Carte",
+      "label": "Affichage"
     },
     "sort": {
       "label": "Trier",
@@ -241,7 +254,8 @@
     "list": {
       "searching": "Recherche de propriétés…",
       "emptyTitle": "Aucun résultat",
-      "emptySub": "Ajustez les filtres ou élargissez la zone de recherche."
+      "emptySub": "Ajustez les filtres ou élargissez la zone de recherche.",
+      "heading": "Propriétés à louer"
     },
     "card": {
       "bedroomsShort": "ch.",
@@ -377,11 +391,11 @@
       "tabs": {
         "photos": "Photos",
         "tour": "Visite 3D",
-        "plan": "Plan"
+        "plan": "Plan",
+        "model": "Maquette 3D"
       },
       "tourTitle": "Visite 3D de la propriété",
       "planAlt": "Plan de la propriété",
-      "photoAlt": "Photo de la propriété",
       "prevPhoto": "Photo précédente",
       "nextPhoto": "Photo suivante",
       "noScan": "Cette propriété n'a pas encore de numérisation 3D.",
@@ -392,7 +406,9 @@
         "width": "Largeur",
         "length": "Longueur",
         "area": "Superficie",
-        "empty": "Les dimensions de cette propriété n'ont pas encore été enregistrées."
+        "empty": "Les dimensions de cette propriété n'ont pas encore été enregistrées.",
+        "total": "Total (somme des pièces)",
+        "showRoom": "Voir {{room}} dans la maquette 3D"
       },
       "description": "Description",
       "contact": {
@@ -419,13 +435,35 @@
         "more": "Voir plus"
       },
       "edit": "Modifier",
-      "goToPhoto": "Aller à la photo {{n}}"
+      "goToPhoto": "Aller à la photo {{n}}",
+      "viewer": "Visionneuse de la propriété",
+      "photoAltN": "Photo {{n}} sur {{total}}",
+      "tourBadge": "Numérisée sur place",
+      "openTour": "Ouvrir la visite"
     },
     "status": {
       "borrador": "Brouillon",
       "disponible": "Disponible",
       "alquilada": "Louée",
       "inactiva": "Inactive"
+    },
+    "model": {
+      "badge": "Dimensions mesurées",
+      "aria": "Maquette 3D : {{count}} pièces, {{area}} au total",
+      "loading": "Chargement de la maquette…",
+      "unsupported": "Cet appareil ne peut pas afficher la maquette 3D. Les dimensions restent dans le tableau ci-dessous.",
+      "tapToExplore": "Toucher pour explorer",
+      "clickToExplore": "Cliquer pour explorer",
+      "done": "Terminer",
+      "viewLabel": "Vue de la maquette",
+      "view3d": "3D",
+      "viewTop": "Dessus",
+      "recenter": "Recentrer",
+      "full": "Plein écran",
+      "exitFull": "Quitter le plein écran",
+      "hintTouch": "Un doigt pour tourner, deux pour zoomer et déplacer. Touchez une pièce pour la repérer.",
+      "hintMouse": "Glisser pour tourner · molette pour zoomer · clic droit pour déplacer · clic sur une pièce pour la repérer.",
+      "note": "Chaque pièce a ses dimensions réelles, mesurées lors de la numérisation 3D. Leur disposition est approximative."
     }
   },
   "scan": {
@@ -453,7 +491,9 @@
       "label": "Visite 3D (Matterport)",
       "note": "Dans Matterport : Share → Embed. Collez ici l'URL du modèle. Vous pouvez en ajouter plusieurs.",
       "add": "Ajouter",
-      "remove": "Retirer la visite"
+      "remove": "Retirer la visite {{n}}",
+      "url": "Lien de la visite 3D",
+      "frame": "Visite 3D {{n}}"
     },
     "photos": {
       "label": "Photos de la propriété"
@@ -464,11 +504,11 @@
       "length": "Longueur (m)",
       "area": "Superficie (m²)",
       "roomPlaceholder": "Salon",
-      "add": "+ Pièce",
-      "total": "Total : {{total}} m²",
+      "add": "Ajouter une pièce",
       "title": "Dimensions mesurées",
       "lead": "La superficie totale est la somme de ces pièces : elle ne se saisit jamais à la main.",
-      "removeRow": "Supprimer la pièce {{n}}"
+      "removeRow": "Supprimer la pièce {{n}}",
+      "totalLabel": "Superficie totale"
     },
     "save": "Enregistrer et terminer",
     "saving": "Enregistrement…",
@@ -478,7 +518,15 @@
     "errors": {
       "tourHost": "Le lien doit provenir de Matterport, Kuula ou Polycam.",
       "save": "Impossible d'enregistrer. Veuillez réessayer.",
-      "deletePhoto": "Impossible de supprimer la photo. Veuillez réessayer."
+      "deletePhoto": "Impossible de supprimer la photo. Veuillez réessayer.",
+      "load": "Impossible de charger cette visite. Veuillez réessayer."
+    },
+    "kpi": {
+      "label": "Résumé de vos visites",
+      "next": "Prochaine visite",
+      "nextNone": "Aucune visite planifiée",
+      "pending": "À réaliser",
+      "done": "Terminées"
     }
   },
   "admin": {
@@ -491,15 +539,14 @@
       "title": "Demandes de numérisation",
       "lead": "Assignez un technicien à chaque visite.",
       "empty": "Aucune demande de numérisation.",
-      "expediente": "Dossier",
       "property": "Propriété",
       "status": "Statut",
       "scanner": "Technicien assigné",
       "schedule": "Date de la visite",
       "unassigned": "— Non assigné —",
-      "view": "Voir la fiche",
       "scannerFor": "Technicien assigné au dossier {{exp}}",
-      "scheduleFor": "Date de la visite du dossier {{exp}}"
+      "scheduleFor": "Date de la visite du dossier {{exp}}",
+      "plan": "Planifier"
     },
     "users": {
       "title": "Utilisateurs",
@@ -508,7 +555,11 @@
       "email": "Courriel",
       "phone": "Téléphone",
       "role": "Rôle",
-      "roleFor": "Rôle de {{name}}"
+      "roleFor": "Rôle de {{name}}",
+      "search": "Rechercher une personne",
+      "you": "Vous",
+      "selfNote": "Votre propre rôle ne se modifie pas ici.",
+      "noMatch": "Aucune personne ne correspond à la recherche."
     },
     "errors": {
       "load": "Impossible de charger les données.",
@@ -520,6 +571,32 @@
       "assign": "Technicien mis à jour.",
       "schedule": "Visite planifiée.",
       "role": "Rôle mis à jour."
+    },
+    "eyebrow": "Gestion",
+    "lead": "Assignez les techniciens, planifiez les visites et gérez les accès.",
+    "kpi": {
+      "label": "Résumé des numérisations",
+      "unassigned": "Sans technicien",
+      "unassignedHint": "Demandes à assigner",
+      "requests": "Demandes",
+      "scheduled": "Planifiées",
+      "done": "Terminées"
+    },
+    "schedule": {
+      "title": "Planifier la visite",
+      "date": "Date",
+      "time": "Heure",
+      "openCalendar": "Ouvrir le calendrier",
+      "clear": "Retirer la date",
+      "save": "Enregistrer",
+      "errors": {
+        "parse": "Date invalide. Choisissez-la dans le calendrier.",
+        "past": "La date ne peut pas être passée."
+      },
+      "dateHint": "AAAA-MM-JJ"
     }
+  },
+  "brand": {
+    "tagline": "Location · Québec"
   }
 }

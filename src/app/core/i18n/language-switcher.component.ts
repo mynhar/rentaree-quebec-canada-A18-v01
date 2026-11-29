@@ -4,8 +4,10 @@ import { LanguageService, LANGUAGES } from './language.service';
 import { AppLanguage } from '../models/database.types';
 
 /**
- * Selector FR / EN / ES. Códigos de idioma, no banderas: una bandera representa
- * un país, no una lengua — y en Canadá eso no es un detalle menor.
+ * Selector FR · EN · ES en píldora, como el de la referencia. Códigos de
+ * idioma, no banderas: una bandera representa un país, no una lengua — y en
+ * Canadá eso no es un detalle menor. Es CSS propio (no Material) porque vive
+ * también en la landing.
  */
 @Component({
   selector: 'app-language-switcher',
@@ -26,18 +28,27 @@ import { AppLanguage } from '../models/database.types';
     </div>
   `,
   styles: [`
-    .langs { display: inline-flex; align-items: center; gap: 2px; }
-    .lang {
-      font-family: var(--font-mono);
-      font-size: 11px; letter-spacing: .04em;
-      padding: 5px 7px;
-      border: 0; border-radius: 6px;
-      background: none; color: var(--ink-3);
-      cursor: pointer;
-      transition: color .12s ease, background .12s ease;
+    .langs {
+      display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+      border: 1px solid var(--line2); border-radius: var(--pill); background: var(--card);
     }
-    .lang:hover { color: var(--ink-2); }
-    .lang.on { color: var(--ink); background: var(--surface-2); }
+    .lang {
+      min-width: 36px; height: 30px; padding: 0 9px;
+      border: 0; border-radius: var(--pill); background: none; cursor: pointer;
+      font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: var(--ink3);
+      transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease,
+        transform var(--dur-press) var(--ease-out);
+    }
+    .lang:active { transform: scale(0.96); }
+    .lang.on { background: var(--espresso); color: var(--cream); }
+    @media (hover: hover) and (pointer: fine) {
+      .lang:not(.on):hover { color: var(--ink); }
+    }
+    /* En táctil cada botón llega a 44px de ancho y 40px de alto: no se
+       superponen áreas táctiles entre vecinos. */
+    @media (pointer: coarse) {
+      .lang { min-width: 44px; height: 40px; }
+    }
   `],
 })
 export class LanguageSwitcherComponent {

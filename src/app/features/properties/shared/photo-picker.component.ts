@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { MatButtonModule } from '@angular/material/button';
 import { PropertyService } from '../property.service';
 import { PropertyMedia } from '../../../core/models/database.types';
 import {
@@ -42,76 +43,68 @@ interface RejectedFile {
 @Component({
   selector: 'app-photo-picker',
   standalone: true,
-  imports: [TranslocoDirective],
+  imports: [TranslocoDirective, MatButtonModule],
   template: `
     <ng-container *transloco="let t">
-    <div
-      class="drop"
-      [class.drop--over]="dragOver()"
-      [class.drop--off]="full() || disabled()"
-      (dragover)="onDragOver($event)"
-      (dragleave)="dragOver.set(false)"
-      (drop)="onDrop($event)"
-    >
-      <input
-        #input
-        type="file"
-        multiple
-        [accept]="accept"
-        [disabled]="full() || disabled()"
-        (change)="onInput($event)"
-        hidden
-      />
+    <div class="drop" [class.drop--over]="dragOver()" [class.drop--off]="full() || disabled()"
+      (dragover)="onDragOver($event)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+      <input #input type="file" multiple [accept]="accept" [disabled]="full() || disabled()"
+        (change)="onInput($event)" hidden />
+      <svg class="drop__i" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/>
+      </svg>
       <p class="drop__title">{{ t('property.photos.dropTitle') }}</p>
-      <p class="drop__note">
-        {{ t('property.photos.dropNote', { mb: maxMb, max: maxCount }) }}
-      </p>
-      <button
-        type="button"
-        class="btn btn--ghost"
-        [disabled]="full() || disabled()"
-        (click)="input.click()"
-      >
+      <p class="drop__note">{{ t('property.photos.dropNote', { mb: maxMb, max: maxCount }) }}</p>
+      <button mat-stroked-button type="button" [disabled]="full() || disabled()" (click)="input.click()">
         {{ t('property.photos.choose') }}
       </button>
-      @if (full()) {
-        <p class="drop__note">{{ t('property.photos.full', { max: maxCount }) }}</p>
-      }
+      @if (full()) { <p class="drop__note">{{ t('property.photos.full', { max: maxCount }) }}</p> }
     </div>
 
-    <!-- Los rechazos guardan clave + parámetros: se re-traducen al cambiar de idioma. -->
-    @for (r of rejected(); track r.key + r.params.name) {
-      <p class="msg msg--error">{{ t(r.key, r.params) }}</p>
-    }
+    <!-- Región viva presente siempre. Los rechazos guardan clave + parámetros:
+         se re-traducen al cambiar de idioma. -->
+    <div class="rej" role="alert">
+      @for (r of rejected(); track r.key + r.params.name) {
+        <p class="msg msg--error">{{ t(r.key, r.params) }}</p>
+      }
+    </div>
 
     @if (count() > 0) {
       <ul class="thumbs">
         @for (m of existing(); track m.id; let i = $index) {
           <li class="thumb">
             <img [src]="photoUrl(m)" alt="" />
-            @if (i === 0) { <span class="cover">{{ t('property.photos.cover') }}</span> }
-            <span class="saved">{{ t('property.photos.saved') }}</span>
-            <div class="thumb__bar">
-              <button type="button" class="icon icon--del" [disabled]="disabled()"
-                (click)="existingRemove.emit(m)"
-                [attr.aria-label]="t('property.photos.removeSaved')">×</button>
+            <span class="tags">
+              @if (i === 0) { <span class="chip chip--dark chip--nodot">{{ t('property.photos.cover') }}</span> }
+              <span class="chip chip--ok">{{ t('property.photos.saved') }}</span>
+            </span>
+            <div class="bar">
+              <button type="button" class="ib ib--del" [disabled]="disabled()" (click)="existingRemove.emit(m)"
+                [attr.aria-label]="t('property.photos.removeSaved')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
+              </button>
             </div>
           </li>
         }
-
         @for (p of staged(); track p.id; let i = $index; let last = $last) {
           <li class="thumb">
             <img [src]="p.url" [alt]="p.file.name" />
             @if (existing().length === 0 && i === 0) {
-              <span class="cover">{{ t('property.photos.cover') }}</span>
+              <span class="tags"><span class="chip chip--dark chip--nodot">{{ t('property.photos.cover') }}</span></span>
             }
-            <div class="thumb__bar">
-              <button type="button" class="icon" [disabled]="i === 0 || disabled()"
-                (click)="move(i, -1)" [attr.aria-label]="t('property.photos.movePrev')">‹</button>
-              <button type="button" class="icon" [disabled]="last || disabled()"
-                (click)="move(i, 1)" [attr.aria-label]="t('property.photos.moveNext')">›</button>
-              <button type="button" class="icon icon--del" [disabled]="disabled()"
-                (click)="remove(i)" [attr.aria-label]="t('property.photos.remove')">×</button>
+            <div class="bar">
+              <button type="button" class="ib" [disabled]="i === 0 || disabled()" (click)="move(i, -1)"
+                [attr.aria-label]="t('property.photos.movePrev')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button type="button" class="ib" [disabled]="last || disabled()" (click)="move(i, 1)"
+                [attr.aria-label]="t('property.photos.moveNext')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button type="button" class="ib ib--del" [disabled]="disabled()" (click)="remove(i)"
+                [attr.aria-label]="t('property.photos.remove')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+              </button>
             </div>
           </li>
         }
@@ -122,57 +115,50 @@ interface RejectedFile {
   `,
   styles: [`
     :host { display: block; }
-
     .drop {
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      padding: 26px 20px; text-align: center;
-      background: var(--surface-2);
-      border: 1px dashed var(--line-2); border-radius: var(--radius-lg);
-      transition: border-color .15s ease, background .15s ease;
+      display: flex; flex-direction: column; align-items: center; gap: var(--s2);
+      padding: var(--s5) var(--s4); text-align: center;
+      background: var(--linen); border: 1px dashed var(--sand2); border-radius: var(--r);
+      transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
     }
-    .drop--over { border-color: var(--accent); background: var(--accent-050); }
-    .drop--off { opacity: .6; }
-    .drop__title { margin: 0; font-size: 14.5px; font-weight: 500; }
-    .drop__note { margin: 0; font-size: 12px; color: var(--ink-3); }
+    .drop--over { border-color: var(--bronze); background: var(--bronze-soft); }
+    .drop--off { opacity: 0.6; }
+    .drop__i { width: 28px; height: 28px; fill: none; stroke: var(--bronze); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .drop__title { font-weight: 600; }
+    .drop__note { font-size: var(--fs-xs); color: var(--ink3); }
+    .rej { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s2); }
+    .rej:empty { display: none; }
 
     .thumbs {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
-      gap: 10px; list-style: none; margin: 14px 0 0; padding: 0;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: var(--s3); list-style: none; margin: var(--s4) 0 0; padding: 0;
     }
-    .thumb {
-      position: relative; aspect-ratio: 4 / 3; overflow: hidden;
-      border: 1px solid var(--line-2); border-radius: var(--radius);
-      background: var(--surface-2);
-    }
-    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--r-sm); background: var(--linen2); }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .tags { position: absolute; left: 6px; top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .tags .chip--ok { background: var(--scrim); }
 
-    .cover, .saved {
-      position: absolute; top: 6px; font-family: var(--font-mono);
-      font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
-      padding: 3px 6px; border-radius: 4px;
-    }
-    .cover { left: 6px; background: var(--accent); color: var(--accent-ink); }
-    .saved { right: 6px; background: var(--overlay); color: var(--accent-ink); }
-
-    .thumb__bar {
-      position: absolute; inset: auto 0 0 0;
-      display: flex; justify-content: center; gap: 2px; padding: 4px;
+    /* En táctil la barra está siempre visible: no hay hover que la revele. */
+    .bar {
+      position: absolute; inset: auto 0 0 0; display: flex; justify-content: center; gap: 4px; padding: 6px;
       background: linear-gradient(transparent, var(--overlay));
-      opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
     }
-    .thumb:hover .thumb__bar, .thumb:focus-within .thumb__bar { opacity: 1; }
-
-    .icon {
-      width: 26px; height: 26px; display: grid; place-items: center;
-      font: inherit; font-size: 15px; line-height: 1; color: var(--accent-ink);
-      background: var(--overlay); border: 0; border-radius: 6px; cursor: pointer;
+    @media (hover: hover) and (pointer: fine) {
+      .bar { opacity: 0; transition: opacity var(--dur-fast) ease; }
+      .thumb:hover .bar, .thumb:focus-within .bar { opacity: 1; }
+      .ib:hover:not(:disabled) { background: var(--espresso); }
+      .ib--del:hover:not(:disabled) { background: var(--terra-ink); }
     }
-    .icon:hover:not(:disabled) { background: var(--ink); }
-    .icon:disabled { opacity: .35; cursor: not-allowed; }
-    .icon--del:hover:not(:disabled) { background: var(--danger); }
-
-    .note { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
-    .msg { margin-top: var(--space-sm); }
+    .ib {
+      width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
+      border: 0; border-radius: var(--pill); cursor: pointer;
+      background: rgb(43 33 25 / 0.72); color: var(--cream);
+      transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease;
+    }
+    .ib:active:not(:disabled) { transform: scale(0.94); }
+    .ib:disabled { opacity: 0.35; cursor: default; }
+    .ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .note { margin-top: var(--s2); font-size: var(--fs-xs); color: var(--ink3); }
   `],
 })
 export class PhotoPickerComponent implements OnDestroy {

@@ -11,7 +11,8 @@
     "back": "Volver",
     "loading": "Cargando…",
     "saving": "Guardando…",
-    "genericError": "Algo salió mal. Inténtalo de nuevo."
+    "genericError": "Algo salió mal. Inténtalo de nuevo.",
+    "close": "Cerrar"
   },
   "nav": {
     "properties": "Propiedades",
@@ -19,7 +20,11 @@
     "scans": "Escaneos",
     "admin": "Admin",
     "newProperty": "Nueva propiedad",
-    "signOut": "Salir"
+    "signOut": "Salir",
+    "main": "Navegación principal",
+    "account": "Mi cuenta",
+    "publish": "Publicar",
+    "skip": "Ir al contenido"
   },
   "roles": {
     "cliente": "Cliente",
@@ -58,7 +63,8 @@
       "password": "Contraseña",
       "firstName": "Nombre",
       "lastName": "Apellido",
-      "phone": "Teléfono"
+      "phone": "Teléfono",
+      "showPassword": "Mostrar la contraseña"
     },
     "login": {
       "submit": "Iniciar sesión",
@@ -73,7 +79,8 @@
       "email": "Ingresa un correo válido.",
       "password": "Ingresa tu contraseña.",
       "phone": "Ingresa un teléfono válido.",
-      "passwordMin": "Mínimo 8 caracteres."
+      "passwordMin": "Mínimo 8 caracteres.",
+      "required": "Este campo es obligatorio."
     },
     "errors": {
       "invalidCredentials": "Correo o contraseña incorrectos.",
@@ -95,7 +102,7 @@
     "badge": "Interiores en 3D",
     "signIn": "Iniciar sesión",
     "hero": {
-      "eyebrow": "Tecnología 3D · Quebec",
+      "eyebrow": "Decisiones informadas · Quebec",
       "title1": "Alquila sabiendo",
       "title2": "exactamente lo que rentas.",
       "lead": "Cada propiedad incluye fotos, un recorrido 3D y las dimensiones reales de cada ambiente, extraídas del propio escaneo. Sin sorpresas al llegar.",
@@ -195,8 +202,10 @@
       "dims": {
         "k": "Dimensiones reales",
         "v": "Cada habitación medida durante el escaneo. El área total es su suma."
-      }
-    }
+      },
+      "total": "Superficie total"
+    },
+    "motto": "La plataforma que conecta a propietarios con clientes."
   },
   "property": {
     "perMonth": "/mes",
@@ -210,7 +219,8 @@
       "otro": "Otro"
     },
     "search": {
-      "placeholder": "Ciudad, dirección o barrio"
+      "placeholder": "Ciudad, dirección o barrio",
+      "label": "Buscar una propiedad"
     },
     "filters": {
       "button": "Filtros",
@@ -220,12 +230,15 @@
       "min": "Mín",
       "max": "Máx",
       "clear": "Limpiar filtros",
-      "scanned": "Con escaneo 3D"
+      "scanned": "Con escaneo 3D",
+      "quick": "Filtros rápidos",
+      "showResults": "Ver {{count}} resultados"
     },
     "results": "{{count}} resultados",
     "view": {
       "list": "Lista",
-      "map": "Mapa"
+      "map": "Mapa",
+      "label": "Vista"
     },
     "sort": {
       "label": "Ordenar",
@@ -241,7 +254,8 @@
     "list": {
       "searching": "Buscando propiedades…",
       "emptyTitle": "Sin resultados",
-      "emptySub": "Ajusta los filtros o amplía la zona de búsqueda."
+      "emptySub": "Ajusta los filtros o amplía la zona de búsqueda.",
+      "heading": "Propiedades en alquiler"
     },
     "card": {
       "bedroomsShort": "hab.",
@@ -377,11 +391,11 @@
       "tabs": {
         "photos": "Fotos",
         "tour": "Recorrido 3D",
-        "plan": "Plano"
+        "plan": "Plano",
+        "model": "Maqueta 3D"
       },
       "tourTitle": "Recorrido 3D de la propiedad",
       "planAlt": "Plano de la propiedad",
-      "photoAlt": "Foto de la propiedad",
       "prevPhoto": "Foto anterior",
       "nextPhoto": "Foto siguiente",
       "noScan": "Esta propiedad aún no tiene escaneo 3D.",
@@ -392,7 +406,9 @@
         "width": "Ancho",
         "length": "Largo",
         "area": "Superficie",
-        "empty": "Aún no se han registrado las dimensiones de esta propiedad."
+        "empty": "Aún no se han registrado las dimensiones de esta propiedad.",
+        "total": "Total (suma de las habitaciones)",
+        "showRoom": "Ver {{room}} en la maqueta 3D"
       },
       "description": "Descripción",
       "contact": {
@@ -419,13 +435,35 @@
         "more": "Mostrar más"
       },
       "edit": "Editar",
-      "goToPhoto": "Ir a la foto {{n}}"
+      "goToPhoto": "Ir a la foto {{n}}",
+      "viewer": "Visor de la propiedad",
+      "photoAltN": "Foto {{n}} de {{total}}",
+      "tourBadge": "Escaneada in situ",
+      "openTour": "Abrir el recorrido"
     },
     "status": {
       "borrador": "Borrador",
       "disponible": "Disponible",
       "alquilada": "Alquilada",
       "inactiva": "Inactiva"
+    },
+    "model": {
+      "badge": "Medidas reales",
+      "aria": "Maqueta 3D: {{count}} habitaciones, {{area}} en total",
+      "loading": "Cargando la maqueta…",
+      "unsupported": "Este dispositivo no puede mostrar la maqueta 3D. Las medidas siguen en la tabla de abajo.",
+      "tapToExplore": "Toca para explorar",
+      "clickToExplore": "Haz clic para explorar",
+      "done": "Terminar",
+      "viewLabel": "Vista de la maqueta",
+      "view3d": "3D",
+      "viewTop": "Planta",
+      "recenter": "Recentrar",
+      "full": "Pantalla completa",
+      "exitFull": "Salir de pantalla completa",
+      "hintTouch": "Un dedo para girar, dos para hacer zoom y mover. Toca una habitación para resaltarla.",
+      "hintMouse": "Arrastra para girar · rueda para zoom · clic derecho para mover · clic en una habitación para resaltarla.",
+      "note": "Cada habitación tiene sus medidas reales, tomadas en el escaneo 3D. Su disposición es aproximada."
     }
   },
   "scan": {
@@ -453,7 +491,9 @@
       "label": "Recorrido 3D (Matterport)",
       "note": "En Matterport: Share → Embed. Pega aquí la URL del modelo. Puedes añadir varios.",
       "add": "Agregar",
-      "remove": "Quitar recorrido"
+      "remove": "Quitar el recorrido {{n}}",
+      "url": "Enlace del recorrido 3D",
+      "frame": "Recorrido 3D {{n}}"
     },
     "photos": {
       "label": "Fotos de la propiedad"
@@ -464,11 +504,11 @@
       "length": "Largo (m)",
       "area": "Superficie (m²)",
       "roomPlaceholder": "Salón",
-      "add": "+ Ambiente",
-      "total": "Total: {{total}} m²",
+      "add": "Añadir un ambiente",
       "title": "Dimensiones medidas",
       "lead": "El área total es la suma de estas habitaciones: nunca se teclea.",
-      "removeRow": "Eliminar la habitación {{n}}"
+      "removeRow": "Eliminar la habitación {{n}}",
+      "totalLabel": "Superficie total"
     },
     "save": "Guardar y completar",
     "saving": "Guardando…",
@@ -478,7 +518,15 @@
     "errors": {
       "tourHost": "El enlace debe ser de Matterport, Kuula o Polycam.",
       "save": "No se pudo guardar. Inténtalo de nuevo.",
-      "deletePhoto": "No se pudo eliminar la foto. Inténtalo de nuevo."
+      "deletePhoto": "No se pudo eliminar la foto. Inténtalo de nuevo.",
+      "load": "No se pudo cargar esta visita. Inténtalo de nuevo."
+    },
+    "kpi": {
+      "label": "Resumen de tus visitas",
+      "next": "Próxima visita",
+      "nextNone": "Ninguna visita agendada",
+      "pending": "Pendientes",
+      "done": "Terminadas"
     }
   },
   "admin": {
@@ -491,15 +539,14 @@
       "title": "Solicitudes de escaneo",
       "lead": "Asigna un escáner a cada visita.",
       "empty": "No hay solicitudes de escaneo.",
-      "expediente": "Expediente",
       "property": "Propiedad",
       "status": "Estado",
       "scanner": "Escáner asignado",
       "schedule": "Fecha de la visita",
       "unassigned": "— Sin asignar —",
-      "view": "Ver ficha",
       "scannerFor": "Escáner asignado al expediente {{exp}}",
-      "scheduleFor": "Fecha de la visita del expediente {{exp}}"
+      "scheduleFor": "Fecha de la visita del expediente {{exp}}",
+      "plan": "Agendar"
     },
     "users": {
       "title": "Usuarios",
@@ -508,7 +555,11 @@
       "email": "Correo",
       "phone": "Teléfono",
       "role": "Rol",
-      "roleFor": "Rol de {{name}}"
+      "roleFor": "Rol de {{name}}",
+      "search": "Buscar una persona",
+      "you": "Tú",
+      "selfNote": "Tu propio rol no se cambia desde aquí.",
+      "noMatch": "Nadie coincide con la búsqueda."
     },
     "errors": {
       "load": "No se pudieron cargar los datos.",
@@ -520,6 +571,32 @@
       "assign": "Escáner actualizado.",
       "schedule": "Visita agendada.",
       "role": "Rol actualizado."
+    },
+    "eyebrow": "Gestión",
+    "lead": "Asigna escáneres, agenda visitas y gestiona los accesos.",
+    "kpi": {
+      "label": "Resumen de escaneos",
+      "unassigned": "Sin escáner",
+      "unassignedHint": "Solicitudes por asignar",
+      "requests": "Solicitudes",
+      "scheduled": "Agendadas",
+      "done": "Terminadas"
+    },
+    "schedule": {
+      "title": "Agendar la visita",
+      "date": "Fecha",
+      "time": "Hora",
+      "openCalendar": "Abrir el calendario",
+      "clear": "Quitar la fecha",
+      "save": "Guardar",
+      "errors": {
+        "parse": "Fecha no válida. Elígela en el calendario.",
+        "past": "La fecha no puede ser pasada."
+      },
+      "dateHint": "AAAA-MM-DD"
     }
+  },
+  "brand": {
+    "tagline": "Alquiler · Quebec"
   }
 }

@@ -8,7 +8,7 @@ export const LANGUAGES: AppLanguage[] = ['fr', 'en', 'es'];
 export const DEFAULT_LANGUAGE: AppLanguage = 'fr';
 
 /** Locale regional por idioma: la moneda siempre es CAD, cambia el formato. */
-const LOCALES: Record<AppLanguage, string> = {
+export const LOCALES: Record<AppLanguage, string> = {
   fr: 'fr-CA',
   en: 'en-CA',
   es: 'es-CA',

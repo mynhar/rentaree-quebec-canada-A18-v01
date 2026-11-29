@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {
   FormBuilder,
   FormGroup,
@@ -7,204 +7,195 @@ import {
   Validators,
 } from '@angular/forms';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.component';
+import { BrandComponent } from '../../core/layout/brand.component';
 
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslocoDirective, LanguageSwitcherComponent],
+  imports: [
+    ReactiveFormsModule, TranslocoDirective,
+    MatButtonModule, MatFormFieldModule, MatInputModule, MatTabsModule,
+    LanguageSwitcherComponent, BrandComponent,
+  ],
   template: `
     <div class="auth" *transloco="let t">
-      <!-- Panel de marca con el plano de línea (firma visual) -->
-      <aside class="brand">
-        <a routerLink="/" class="brand__mark">
-          Rentaree<span class="brand__tick" aria-hidden="true"></span>
-        </a>
-
-        <svg class="brand__plan plan" viewBox="0 0 260 200" fill="none" aria-hidden="true">
-          <rect class="wall" x="16" y="24" width="200" height="150"/>
-          <line class="wall" x1="128" y1="24" x2="128" y2="118"/>
-          <line class="wall" x1="128" y1="118" x2="216" y2="118"/>
-          <line class="wall" x1="128" y1="150" x2="128" y2="174"/>
-          <path class="door" d="M128 150 A24 24 0 0 1 152 174"/>
-          <line class="tick" x1="16" y1="188" x2="216" y2="188"/>
-          <line class="tick" x1="16" y1="183" x2="16" y2="193"/>
-          <line class="tick" x1="216" y1="183" x2="216" y2="193"/>
-          <line class="tick" x1="232" y1="24" x2="232" y2="174"/>
-          <line class="tick" x1="227" y1="24" x2="237" y2="24"/>
-          <line class="tick" x1="227" y1="174" x2="237" y2="174"/>
-        </svg>
-
-        <div class="brand__dims">
-          <span>{{ t('auth.brand.width') }}</span><span class="sep">×</span><span>{{ t('auth.brand.length') }}</span>
+      <!-- Panel de marca, espresso: el mismo gesto que la banda de la landing. -->
+      <aside class="side">
+        <app-brand link="/" />
+        <div class="side__txt">
+          <span class="eyebrow">{{ t('landing.hero.eyebrow') }}</span>
+          <p class="side__title">{{ t('landing.hero.title1') }} <em>{{ t('landing.hero.title2') }}</em></p>
+          <p class="side__note">{{ t('auth.brand.note') }}</p>
         </div>
-        <p class="brand__note">{{ t('auth.brand.note') }}</p>
+        <svg class="side__plan" viewBox="0 0 260 210" aria-hidden="true">
+          <path d="M16 24h200v150H16zM128 24v94h88M128 150v24"/>
+          <path class="door" d="M128 150a24 24 0 0 1 24 24"/>
+          <path class="tk" d="M16 190h200M16 185v10M216 185v10M234 24v150M229 24h10M229 174h10"/>
+          <text x="116" y="205">{{ t('auth.brand.width') }}</text>
+          <text x="248" y="104" transform="rotate(90 248 104)">{{ t('auth.brand.length') }}</text>
+        </svg>
       </aside>
 
-      <!-- Panel del formulario -->
-      <main class="panel">
-        <div class="panel__inner">
-          <div class="panel__lang">
-            <app-language-switcher />
-          </div>
+      <main id="main" class="main">
+        <div class="main__in">
+          <div class="main__lang"><app-language-switcher /></div>
 
-          <div class="seg" role="group" [attr.aria-label]="t('auth.tabs.aria')">
-            <button type="button" [class.on]="mode() === 'login'"
-              [attr.aria-pressed]="mode() === 'login'" (click)="setMode('login')">
-              {{ t('auth.tabs.login') }}
+          <div class="card box">
+            <mat-tab-group
+              [selectedIndex]="mode() === 'login' ? 0 : 1"
+              (selectedIndexChange)="setMode($event === 0 ? 'login' : 'register')"
+              [aria-label]="t('auth.tabs.aria')"
+              animationDuration="180ms"
+            >
+              <mat-tab [label]="t('auth.tabs.login')">
+                <form [formGroup]="loginForm" (ngSubmit)="submitLogin()" novalidate class="form">
+                  <mat-form-field>
+                    <mat-label>{{ t('auth.fields.email') }}</mat-label>
+                    <input matInput type="email" autocomplete="email" autocapitalize="none"
+                      autocorrect="off" spellcheck="false" formControlName="email" />
+                    <mat-error>{{ t('auth.hints.email') }}</mat-error>
+                  </mat-form-field>
+
+                  <mat-form-field>
+                    <mat-label>{{ t('auth.fields.password') }}</mat-label>
+                    <input matInput [type]="showPass() ? 'text' : 'password'" autocomplete="current-password"
+                      formControlName="password" />
+                    <button mat-icon-button matSuffix type="button" (click)="showPass.set(!showPass())"
+                      [attr.aria-label]="t('auth.fields.showPassword')" [attr.aria-pressed]="showPass()">
+                      <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                        @if (showPass()) {
+                          <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.7 9.7 0 0 1 12 5c5 0 9 4.5 10 7a12.4 12.4 0 0 1-3.2 4.3M6.1 6.1C3.9 7.6 2.5 9.8 2 12c1 2.5 5 7 10 7 1.6 0 3.1-.5 4.4-1.2"/>
+                        } @else {
+                          <path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                        }
+                      </svg>
+                    </button>
+                    <mat-error>{{ t('auth.hints.password') }}</mat-error>
+                  </mat-form-field>
+
+                  <button mat-flat-button type="submit" class="submit" [disabled]="busy()">
+                    {{ busy() ? t('auth.login.submitting') : t('auth.login.submit') }}
+                  </button>
+                </form>
+              </mat-tab>
+
+              <mat-tab [label]="t('auth.tabs.register')">
+                <form [formGroup]="registerForm" (ngSubmit)="submitRegister()" novalidate class="form">
+                  <div class="row2">
+                    <mat-form-field>
+                      <mat-label>{{ t('auth.fields.firstName') }}</mat-label>
+                      <input matInput autocomplete="given-name" formControlName="firstName" />
+                      <mat-error>{{ t('auth.hints.required') }}</mat-error>
+                    </mat-form-field>
+                    <mat-form-field>
+                      <mat-label>{{ t('auth.fields.lastName') }}</mat-label>
+                      <input matInput autocomplete="family-name" formControlName="lastName" />
+                      <mat-error>{{ t('auth.hints.required') }}</mat-error>
+                    </mat-form-field>
+                  </div>
+                  <mat-form-field>
+                    <mat-label>{{ t('auth.fields.email') }}</mat-label>
+                    <input matInput type="email" autocomplete="email" autocapitalize="none"
+                      autocorrect="off" spellcheck="false" formControlName="email" />
+                    <mat-error>{{ t('auth.hints.email') }}</mat-error>
+                  </mat-form-field>
+                  <mat-form-field>
+                    <mat-label>{{ t('auth.fields.phone') }}</mat-label>
+                    <input matInput type="tel" inputmode="tel" autocomplete="tel"
+                      placeholder="(514) 555-0142" formControlName="phone" />
+                    <mat-error>{{ t('auth.hints.phone') }}</mat-error>
+                  </mat-form-field>
+                  <mat-form-field>
+                    <mat-label>{{ t('auth.fields.password') }}</mat-label>
+                    <input matInput [type]="showPass() ? 'text' : 'password'" autocomplete="new-password"
+                      formControlName="password" />
+                    <button mat-icon-button matSuffix type="button" (click)="showPass.set(!showPass())"
+                      [attr.aria-label]="t('auth.fields.showPassword')" [attr.aria-pressed]="showPass()">
+                      <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                      </svg>
+                    </button>
+                    <mat-hint>{{ t('auth.hints.passwordMin') }}</mat-hint>
+                    <mat-error>{{ t('auth.hints.passwordMin') }}</mat-error>
+                  </mat-form-field>
+
+                  <button mat-flat-button type="submit" class="submit" [disabled]="busy()">
+                    {{ busy() ? t('auth.register.submitting') : t('auth.register.submit') }}
+                  </button>
+                </form>
+              </mat-tab>
+            </mat-tab-group>
+
+            <div class="or"><span>{{ t('common.or') }}</span></div>
+
+            <button mat-stroked-button type="button" class="google" (click)="google()" [disabled]="busy()">
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+                <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+                <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/>
+                <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.46 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+              </svg>
+              {{ t('auth.google') }}
             </button>
-            <button type="button" [class.on]="mode() === 'register'"
-              [attr.aria-pressed]="mode() === 'register'" (click)="setMode('register')">
-              {{ t('auth.tabs.register') }}
-            </button>
+
+            <!-- Regiones vivas: el contenedor existe siempre, solo cambia el texto.
+                 Se guardan claves, no texto: el mensaje sigue al idioma. -->
+            <div class="msg msg--error" role="alert">@if (errorKey(); as key) { {{ t(key) }} } @else if (errorText()) { {{ errorText() }} }</div>
+            <div class="msg msg--ok" role="status">@if (noticeKey(); as key) { {{ t(key) }} }</div>
           </div>
-
-          <button class="btn btn--ghost btn--block google" (click)="google()" [disabled]="busy()">
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-              <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
-              <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
-              <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/>
-              <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.46 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
-            </svg>
-            {{ t('auth.google') }}
-          </button>
-
-          <div class="divider"><span>{{ t('common.or') }}</span></div>
-
-          @if (mode() === 'login') {
-            <form [formGroup]="loginForm" (ngSubmit)="submitLogin()" novalidate>
-              <div class="field">
-                <label for="l-email">{{ t('auth.fields.email') }}</label>
-                <input id="l-email" class="input" type="email" autocomplete="email"
-                  formControlName="email" [class.is-invalid]="invalid(loginForm, 'email')" />
-                @if (invalid(loginForm, 'email')) {
-                  <small class="hint">{{ t('auth.hints.email') }}</small>
-                }
-              </div>
-              <div class="field">
-                <label for="l-pass">{{ t('auth.fields.password') }}</label>
-                <input id="l-pass" class="input" type="password" autocomplete="current-password"
-                  formControlName="password" [class.is-invalid]="invalid(loginForm, 'password')" />
-                @if (invalid(loginForm, 'password')) {
-                  <small class="hint">{{ t('auth.hints.password') }}</small>
-                }
-              </div>
-              <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
-                {{ busy() ? t('auth.login.submitting') : t('auth.login.submit') }}
-              </button>
-            </form>
-          } @else {
-            <form [formGroup]="registerForm" (ngSubmit)="submitRegister()" novalidate>
-              <div class="grid2">
-                <div class="field">
-                  <label for="r-first">{{ t('auth.fields.firstName') }}</label>
-                  <input id="r-first" class="input" type="text" autocomplete="given-name"
-                    formControlName="firstName" [class.is-invalid]="invalid(registerForm, 'firstName')" />
-                </div>
-                <div class="field">
-                  <label for="r-last">{{ t('auth.fields.lastName') }}</label>
-                  <input id="r-last" class="input" type="text" autocomplete="family-name"
-                    formControlName="lastName" [class.is-invalid]="invalid(registerForm, 'lastName')" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="r-email">{{ t('auth.fields.email') }}</label>
-                <input id="r-email" class="input" type="email" autocomplete="email"
-                  formControlName="email" [class.is-invalid]="invalid(registerForm, 'email')" />
-                @if (invalid(registerForm, 'email')) {
-                  <small class="hint">{{ t('auth.hints.email') }}</small>
-                }
-              </div>
-              <div class="field">
-                <label for="r-phone">{{ t('auth.fields.phone') }}</label>
-                <input id="r-phone" class="input" type="tel" autocomplete="tel" placeholder="(514) 555-0142"
-                  formControlName="phone" [class.is-invalid]="invalid(registerForm, 'phone')" />
-                @if (invalid(registerForm, 'phone')) {
-                  <small class="hint">{{ t('auth.hints.phone') }}</small>
-                }
-              </div>
-              <div class="field">
-                <label for="r-pass">{{ t('auth.fields.password') }}</label>
-                <input id="r-pass" class="input" type="password" autocomplete="new-password"
-                  formControlName="password" [class.is-invalid]="invalid(registerForm, 'password')" />
-                @if (invalid(registerForm, 'password')) {
-                  <small class="hint">{{ t('auth.hints.passwordMin') }}</small>
-                }
-              </div>
-              <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
-                {{ busy() ? t('auth.register.submitting') : t('auth.register.submit') }}
-              </button>
-            </form>
-          }
-
-          <!-- Se guardan claves, no texto: así el mensaje se re-traduce si cambias de idioma. -->
-          @if (errorKey(); as key) {
-            <p class="msg msg--error">{{ t(key) }}</p>
-          } @else if (errorText()) {
-            <p class="msg msg--error">{{ errorText() }}</p>
-          }
-          @if (noticeKey(); as key) { <p class="msg msg--ok">{{ t(key) }}</p> }
         </div>
       </main>
     </div>
   `,
   styles: [`
-    .auth { min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; }
+    .auth { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
 
-    /* Panel de marca — banda grafito (misma firma que la tarjeta de plano de la landing) */
-    .brand {
-      background: var(--graphite); color: var(--on-graphite);
-      padding: var(--space-2xl); display: flex; flex-direction: column;
-      justify-content: center; gap: var(--space-lg);
+    .side {
+      display: flex; flex-direction: column; gap: 18px;
+      padding: calc(18px + env(safe-area-inset-top, 0px)) var(--gutter) 22px;
+      background: var(--espresso); color: var(--cream);
     }
-    .brand__mark {
-      font-family: var(--font-display); font-weight: 600; font-size: 22px;
-      color: var(--on-graphite); display: inline-flex; align-items: center; gap: 4px;
-    }
-    .brand__tick {
-      width: 18px; height: 10px; border: 1px solid var(--on-graphite-2); border-top: 0;
-    }
-    .brand__plan { width: min(340px, 100%); height: auto; }
-    .plan .wall { stroke: var(--on-graphite); stroke-width: 1.5; }
-    .plan .door { stroke: var(--accent); stroke-width: 1.5; }
-    .plan .tick { stroke: var(--graphite-line); stroke-width: 1; }
-    .brand__dims {
-      font-family: var(--font-mono); font-size: var(--text-xs); color: var(--on-graphite);
-      letter-spacing: .04em; text-transform: uppercase;
-      display: flex; gap: var(--space-sm); align-items: center;
-    }
-    .brand__dims .sep { color: var(--on-graphite-2); }
-    .brand__note { max-width: 30ch; color: var(--on-graphite-2); font-size: var(--text-sm); margin: 0; line-height: 1.55; }
+    /* La marca se recolorea con variables: hereda --ink/--walnut del host. */
+    .side app-brand { --ink: var(--cream); --walnut: var(--bronze-l); }
+    .side__txt { display: flex; flex-direction: column; gap: 10px; }
+    .side .eyebrow { color: var(--bronze-l); }
+    .side__title { font-family: var(--serif); font-size: clamp(26px, 6vw, 46px); font-weight: 500; line-height: 1.05; max-width: 16ch; }
+    .side__title em { font-style: italic; color: var(--bronze-l); }
+    .side__note { color: rgb(251 248 242 / 0.72); font-size: var(--fs-sm); max-width: 34ch; }
+    .side__plan { display: none; width: min(320px, 100%); fill: none; stroke: var(--cream); stroke-width: 1.5; stroke-linecap: round; }
+    .side__plan .door, .side__plan .tk { stroke: var(--bronze-l); }
+    .side__plan .tk { stroke-width: 1; }
+    .side__plan text { fill: rgb(251 248 242 / 0.7); stroke: none; font: 600 11px var(--font); text-anchor: middle; }
 
-    /* Panel del formulario */
-    .panel { display: flex; align-items: center; justify-content: center; padding: var(--space-xl) var(--space-lg); }
-    .panel__inner { width: 100%; max-width: 380px; }
-    .panel__lang { display: flex; justify-content: flex-end; margin-bottom: var(--space-sm); }
-    .seg {
-      display: grid; grid-template-columns: 1fr 1fr;
-      background: var(--surface-2); border: 1px solid var(--line);
-      border-radius: var(--radius); padding: 3px; margin-bottom: var(--space-lg);
+    .main { display: flex; justify-content: center; padding: 20px var(--gutter) calc(32px + env(safe-area-inset-bottom, 0px)); }
+    .main__in { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+    .main__lang { display: flex; justify-content: flex-end; }
+    .box { padding: 6px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+
+    .form { display: flex; flex-direction: column; gap: 6px; padding-top: 22px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .submit, .google { width: 100%; height: 48px; }
+    .submit { margin-top: 8px; }
+    .google svg { margin-right: 10px; }
+
+    .or { display: flex; align-items: center; gap: 12px; color: var(--ink3); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .18em; }
+    .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+    @media (min-width: 900px) {
+      .auth { grid-template-rows: none; grid-template-columns: minmax(380px, 1fr) 1.1fr; }
+      .side { justify-content: space-between; padding: 40px clamp(32px, 5vw, 72px); }
+      .side__plan { display: block; }
+      .main { align-items: center; padding: 40px; }
     }
-    .seg button {
-      border: 0; background: transparent; cursor: pointer;
-      padding: 9px; border-radius: 4px; font: inherit; font-weight: 500; color: var(--ink-2);
-      transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-    }
-    .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-    .google { margin-bottom: var(--space-md); }
-    .divider { display: flex; align-items: center; gap: var(--space-md); color: var(--ink-3); font-size: var(--text-sm); margin-bottom: var(--space-md); }
-    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-    .field { margin-bottom: var(--space-md); }
-    .field label { display: block; margin-bottom: 6px; font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
-    .hint { display: block; margin-top: 5px; font-size: var(--text-xs); color: var(--danger); }
-    .btn--primary.btn--block { margin-top: 6px; }
-    .msg { margin-top: var(--space-md); }
-    @media (max-width: 760px) {
-      .auth { grid-template-columns: 1fr; }
-      .brand { padding: var(--space-lg); gap: var(--space-md); }
-      .brand__plan { display: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      .box { animation: rise 420ms var(--ease-out) both; }
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
     }
   `],
 })
@@ -215,6 +206,7 @@ export class AuthComponent {
 
   readonly mode = signal<'login' | 'register'>('login');
   readonly busy = signal(false);
+  readonly showPass = signal(false);
 
   // Claves de traducción, no texto ya traducido: el mensaje debe seguir al idioma.
   readonly errorKey = signal<string | null>(null);
@@ -236,13 +228,9 @@ export class AuthComponent {
   });
 
   setMode(m: 'login' | 'register'): void {
+    if (m === this.mode()) return;
     this.mode.set(m);
     this.clearMessages();
-  }
-
-  invalid(form: FormGroup, ctrl: string): boolean {
-    const c = form.get(ctrl);
-    return !!c && c.invalid && (c.touched || c.dirty);
   }
 
   async submitLogin(): Promise<void> {
@@ -277,8 +265,8 @@ export class AuthComponent {
       if (data.session) {
         await this.router.navigate(['/quebec-city']);
       } else {
-        this.noticeKey.set('auth.register.confirmEmail');
         this.mode.set('login');
+        this.noticeKey.set('auth.register.confirmEmail');
       }
     });
   }

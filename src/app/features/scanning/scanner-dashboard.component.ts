@@ -1,6 +1,13 @@
-import { Component, ElementRef, OnInit, effect, inject, signal, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { ScanService, ScanRequestFull, DimensionInput } from './scan.service';
 import { PropertyService } from '../properties/property.service';
@@ -9,235 +16,316 @@ import { PropertyMapComponent } from '../properties/quebec-city/property-map.com
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { SafeTourUrlPipe } from '../../core/util/safe-url.pipe';
 import { Property, PropertyMedia, ScanStatus } from '../../core/models/database.types';
-import { buildAddress, formatDateTime } from '../../core/util/format';
+import { buildAddress, formatDateParts, formatDateTime, formatNumber } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
 import { aparecer } from '../../core/util/motion';
-import { TranslocoDirective } from '@jsverse/transloco';
 
 /** Clave de traducción del estado de una solicitud de escaneo. */
 export function scanStatusKey(status: ScanStatus): string {
   return `scan.status.${status}`;
 }
 
+/**
+ * Variante de .chip para un estado de visita. El color sigue al significado:
+ * terminado = sage, planificado = ocre (pendiente), cancelado = terracota,
+ * solicitado = neutro. Nunca espresso: ese es el color de la acción.
+ */
+export function scanStatusChip(status: ScanStatus): string {
+  switch (status) {
+    case 'completado': return 'chip chip--ok';
+    case 'agendado': return 'chip chip--warn';
+    case 'cancelado': return 'chip chip--bad';
+    default: return 'chip';
+  }
+}
+
+/**
+ * Hosts permitidos para el recorrido 3D al GUARDAR. Espejo de ALLOWED en
+ * core/util/safe-url.pipe.ts, que es quien deja pasar el iframe al PINTAR:
+ * las dos listas cambian juntas.
+ */
+const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\//;
+
 @Component({
   selector: 'app-scanner-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink, PhotoPickerComponent, PropertyMapComponent, AppHeaderComponent, SafeTourUrlPipe, TranslocoDirective],
+  imports: [
+    FormsModule, ReactiveFormsModule, RouterLink,
+    MatButtonModule, MatFormFieldModule, MatInputModule, MatProgressBarModule, MatTooltipModule,
+    PhotoPickerComponent, PropertyMapComponent, AppHeaderComponent, SafeTourUrlPipe, TranslocoDirective,
+  ],
   template: `
     <ng-container *transloco="let t">
     <app-header />
 
-    <main class="wrap">
+    <main id="main" class="wrap page">
+      <header class="pg-h">
+        <div>
+          <span class="eyebrow">{{ t('scanner.title') }}</span>
+          <h1>{{ t('scanner.heading') }}</h1>
+          <p>{{ t('scanner.lead') }}</p>
+        </div>
+      </header>
+
       @if (loading()) {
         <p class="state">{{ t('scanner.loading') }}</p>
       } @else if (requests().length === 0) {
-        <div class="state">
-          <p class="state__title">{{ t('scanner.emptyTitle') }}</p>
+        <div class="card empty">
+          <svg class="empty__art" viewBox="0 0 120 80" aria-hidden="true">
+            <path d="M10 70V10h60v24h40v36z"/><path d="M70 34v36M40 10v26M10 36h30"/>
+            <path d="M4 76h112" stroke-dasharray="2 4"/>
+          </svg>
+          <h2>{{ t('scanner.emptyTitle') }}</h2>
           <p>{{ t('scanner.emptyText') }}</p>
         </div>
       } @else {
-        <h1>{{ t('scanner.heading') }}</h1>
-        <p class="lead">{{ t('scanner.lead') }}</p>
+        <!-- Resumen del día: cuándo es la próxima visita y cuánto queda. -->
+        <section class="card kpis" [attr.aria-label]="t('scanner.kpi.label')">
+          <div class="kpi kpi--hero">
+            <span class="kpi__lb">{{ t('scanner.kpi.next') }}</span>
+            @if (next(); as n) {
+              <span class="kpi__v">{{ n.when }}</span>
+              <span class="kpi__s">{{ n.addr }}</span>
+            } @else {
+              <span class="kpi__v">—</span>
+              <span class="kpi__s">{{ t('scanner.kpi.nextNone') }}</span>
+            }
+          </div>
+          <div class="kpi">
+            <span class="kpi__lb">{{ t('scanner.kpi.pending') }}</span>
+            <span class="kpi__v">{{ pendingCount() }}</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi__lb">{{ t('scanner.kpi.done') }}</span>
+            <span class="kpi__v">{{ doneCount() }}</span>
+          </div>
+        </section>
 
         <div class="list">
           @for (r of requests(); track r.id) {
-            <article class="req" [class.req--open]="openId() === r.id">
-              <!-- Antes esto era un <div (click)>: la agenda entera del técnico
-                   era inalcanzable con el teclado. Patrón «disclosure» real:
-                   botón + aria-expanded + aria-controls. -->
+            @let open = openId() === r.id;
+            <article class="card req" [class.is-on]="open">
+              <!-- Patrón «disclosure» de WAI-ARIA dentro de un encabezado: la
+                   agenda se recorre por encabezados y cada visita se abre con
+                   el teclado. mat-expansion-panel no puede ir dentro de un h2,
+                   por eso este se mantiene propio. -->
               <h2 class="req__h">
-                <button type="button" class="req__toggle" (click)="toggle(r)"
-                  [attr.aria-expanded]="openId() === r.id" [attr.aria-controls]="'req-' + r.id">
-                  <span class="req__txt">
-                    <span class="exp">{{ r.properties.expediente }}</span>
-                    <span class="addr">{{ addr(r) }}</span>
-                    @if (r.scheduled_at) {
-                      <span class="when">{{ t('scanner.schedule') }} · {{ when(r.scheduled_at) }}</span>
+                <button type="button" class="req__t" (click)="toggle(r, $event)"
+                  [attr.aria-expanded]="open" [attr.aria-controls]="'req-' + r.id">
+                  <!-- Ficha de calendario: decorativa, la fecha completa va en texto. -->
+                  @let d = parts(r.scheduled_at);
+                  <span class="cal" [class.cal--none]="!d" aria-hidden="true">
+                    @if (d) {
+                      <span class="cal__d">{{ d.day }}</span>
+                      <span class="cal__m">{{ d.month }}</span>
                     } @else {
-                      <span class="when when--none">{{ t('scanner.notScheduled') }}</span>
+                      <svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
                     }
                   </span>
-                  <span class="badge" [class.badge--ok]="r.status === 'completado'"
-                    [class.badge--muted]="r.status !== 'completado'">{{ t(statusKey(r.status)) }}</span>
-                  <svg class="req__caret" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6"/>
-                  </svg>
+                  <span class="req__txt">
+                    <span class="req__exp tnum">{{ r.properties.expediente }}</span>
+                    <span class="req__addr">{{ addr(r) }}</span>
+                    <span class="req__when" [class.muted]="!r.scheduled_at">
+                      @if (r.scheduled_at) {
+                        {{ t('scanner.schedule') }} · {{ when(r.scheduled_at) }}
+                      } @else {
+                        {{ t('scanner.notScheduled') }}
+                      }
+                    </span>
+                  </span>
+                  <span [class]="chipFor(r.status)">{{ t(statusKey(r.status)) }}</span>
+                  <svg class="i req__caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
               </h2>
 
-              @if (openId() === r.id) {
-                <div class="req__body" #cuerpo [id]="'req-' + r.id">
-                  <!-- Cliente a visitar + ubicación -->
-                  <div class="visit">
-                    <div class="visit__client">
-                      <span class="mono-label">{{ t('scanner.client') }}</span>
-                      <p class="visit__name">{{ r.properties.contact_first_name }} {{ r.properties.contact_last_name }}</p>
-                      <a class="visit__row" [href]="'tel:' + r.properties.contact_phone">{{ r.properties.contact_phone }}</a>
-                      <a class="visit__row" [href]="'mailto:' + r.properties.contact_email">{{ r.properties.contact_email }}</a>
-                    </div>
-                    <div class="visit__map">
-                      <span class="mono-label">{{ t('scanner.location') }}</span>
-                      <p class="visit__addr">{{ addr(r) }}@if (r.properties.neighbourhood) { · {{ r.properties.neighbourhood }} }</p>
-                      @if (r.properties.latitude != null && r.properties.longitude != null) {
-                        <div class="map-box" [class.map-box--big]="mapBig()">
-                          <button type="button" class="btn btn--ghost btn--sm scrim map-box__btn"
-                            (click)="mapBig.set(!mapBig())">
-                            {{ mapBig() ? t('scanner.reduce') : t('scanner.enlarge') }}
+              <!-- El destino de aria-controls existe siempre; solo su contenido
+                   depende de que la visita esté abierta. -->
+              <div class="req__panel" [id]="'req-' + r.id">
+                @if (open) {
+                  <div class="req__b" #cuerpo>
+                    @if (panelLoading()) {
+                      <p class="state state--sm">{{ t('common.loading') }}</p>
+                    } @else {
+                      <!-- Cliente a visitar + ubicación -->
+                      <div class="visit">
+                        <section class="sub">
+                          <h3>{{ t('scanner.client') }}</h3>
+                          <p class="client">{{ r.properties.contact_first_name }} {{ r.properties.contact_last_name }}</p>
+                          <div class="client__a">
+                            <a mat-stroked-button [href]="'tel:' + r.properties.contact_phone">
+                              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>
+                              <span class="tnum">{{ r.properties.contact_phone }}</span>
+                            </a>
+                            <a mat-stroked-button [href]="'mailto:' + r.properties.contact_email">
+                              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                              <span class="ell">{{ r.properties.contact_email }}</span>
+                            </a>
+                          </div>
+                        </section>
+                        <section class="sub">
+                          <h3>{{ t('scanner.location') }}</h3>
+                          <p class="muted">{{ addr(r) }}@if (r.properties.neighbourhood) { · {{ r.properties.neighbourhood }} }</p>
+                          @if (r.properties.latitude != null && r.properties.longitude != null) {
+                            <div class="loc" [class.loc--big]="mapBig()">
+                              <button mat-stroked-button type="button" class="loc__btn" (click)="mapBig.set(!mapBig())">
+                                {{ mapBig() ? t('scanner.reduce') : t('scanner.enlarge') }}
+                              </button>
+                              <app-property-map
+                                [properties]="mapProps(r)"
+                                [center]="{ lat: r.properties.latitude, lng: r.properties.longitude }"
+                                [selectedId]="r.property_id"
+                                [fullscreen]="true" />
+                            </div>
+                          }
+                        </section>
+                      </div>
+
+                      <!-- Recorridos 3D: varios por propiedad -->
+                      <section class="sub sub--rule">
+                        <h3>{{ t('scanner.tour.label') }}</h3>
+                        @if (tours().length) {
+                          <div class="tours">
+                            @for (tour of tours(); track $index) {
+                              <figure class="tour">
+                                <iframe [src]="tour.embed_url | safeTourUrl"
+                                  [title]="t('scanner.tour.frame', { n: $index + 1 })"
+                                  allow="xr-spatial-tracking; fullscreen" allowfullscreen loading="lazy"></iframe>
+                                <button mat-icon-button type="button" class="tour__del" (click)="removeTour($index)"
+                                  [attr.aria-label]="t('scanner.tour.remove', { n: $index + 1 })"
+                                  [matTooltip]="t('scanner.tour.remove', { n: $index + 1 })">
+                                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                </button>
+                              </figure>
+                            }
+                          </div>
+                        }
+                        <div class="tour-add">
+                          <mat-form-field>
+                            <mat-label>{{ t('scanner.tour.url') }}</mat-label>
+                            <input #tourInput matInput type="url" inputmode="url" [formControl]="tourCtrl"
+                              placeholder="https://my.matterport.com/show/?m=…"
+                              autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"
+                              (keydown.enter)="$event.preventDefault(); addTour()" />
+                            <mat-hint>{{ t('scanner.tour.note') }}</mat-hint>
+                            <mat-error>{{ t('scanner.errors.tourHost') }}</mat-error>
+                          </mat-form-field>
+                          <button mat-stroked-button type="button" class="tour-add__btn" (click)="addTour()">
+                            {{ t('scanner.tour.add') }}
                           </button>
-                          <app-property-map
-                            [properties]="mapProps(r)"
-                            [center]="{ lat: r.properties.latitude, lng: r.properties.longitude }"
-                            [selectedId]="r.property_id"
-                            [fullscreen]="true" />
                         </div>
-                      }
-                    </div>
-                  </div>
+                      </section>
 
-                  <!-- Recorridos 3D (Matterport): varios, con layout por tamaños -->
-                  <div class="field">
-                    <label class="field__label" [for]="'tour-' + r.id">{{ t('scanner.tour.label') }}</label>
+                      <section class="sub sub--rule">
+                        <h3>{{ t('scanner.photos.label') }}</h3>
+                        <app-photo-picker
+                          [existing]="photos()"
+                          [disabled]="busy()"
+                          (existingRemove)="deletePhoto($event)" />
+                      </section>
 
-                    @if (tours().length) {
-                      <div class="tours">
-                        @for (tour of tours(); track $index) {
-                          <figure class="tour">
-                            <iframe class="tour__frame" [src]="tour.embed_url | safeTourUrl"
-                              [title]="t('scanner.tour.label')"
-                              allow="xr-spatial-tracking; fullscreen" allowfullscreen loading="lazy"></iframe>
-                            <button type="button" class="tour__del" (click)="removeTour($index)"
-                              [attr.aria-label]="t('scanner.tour.remove')">
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                            </button>
-                          </figure>
+                      <!-- Dimensiones: aquí NACE el diferenciador de Rentaree, por
+                           eso el bloque lleva la señal de verificado (pizarra). -->
+                      <section class="sub sub--rule dims tools-dense">
+                        <div class="sub__h">
+                          <h3>{{ t('scanner.dims.title') }}</h3>
+                          <span class="trust">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M2 8h20v8H2z"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3"/>
+                            </svg>
+                            @let n = measuredCount();
+                            {{ n === 1 ? t('property.card.measuredOne') : t('property.card.measured', { count: n }) }}
+                          </span>
+                        </div>
+                        <p class="sub__lead">{{ t('scanner.dims.lead') }}</p>
+
+                        <!-- Cada campo lleva su propia etiqueta (mat-label): en
+                             estrecho no hay cabecera de columna que la supla. -->
+                        <ol class="rooms">
+                          @for (d of dims(); track $index; let i = $index) {
+                            <li class="room">
+                              <span class="room__n tnum" aria-hidden="true">{{ i + 1 }}</span>
+                              <mat-form-field class="room__name">
+                                <mat-label>{{ t('scanner.dims.room') }}</mat-label>
+                                <input matInput [(ngModel)]="d.room_name" [placeholder]="t('scanner.dims.roomPlaceholder')"
+                                  autocomplete="off" enterkeyhint="next" />
+                              </mat-form-field>
+                              <mat-form-field>
+                                <mat-label>{{ t('scanner.dims.width') }}</mat-label>
+                                <input matInput class="tnum" type="number" inputmode="decimal" step="0.01" min="0"
+                                  [(ngModel)]="d.width" (ngModelChange)="recalc(d)" />
+                              </mat-form-field>
+                              <mat-form-field>
+                                <mat-label>{{ t('scanner.dims.length') }}</mat-label>
+                                <input matInput class="tnum" type="number" inputmode="decimal" step="0.01" min="0"
+                                  [(ngModel)]="d.length" (ngModelChange)="recalc(d)" />
+                              </mat-form-field>
+                              <mat-form-field>
+                                <mat-label>{{ t('scanner.dims.area') }}</mat-label>
+                                <input matInput class="tnum" type="number" inputmode="decimal" step="0.01" min="0"
+                                  [(ngModel)]="d.area" />
+                              </mat-form-field>
+                              <button mat-icon-button type="button" class="room__del" (click)="removeRow(i)"
+                                [attr.aria-label]="t('scanner.dims.removeRow', { n: i + 1 })"
+                                [matTooltip]="t('scanner.dims.removeRow', { n: i + 1 })">
+                                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+                              </button>
+                            </li>
+                          }
+                        </ol>
+
+                        <div class="dims__foot">
+                          <button mat-stroked-button type="button" (click)="addRow()">
+                            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                            {{ t('scanner.dims.add') }}
+                          </button>
+                          <!-- El total no se teclea: es la suma que se escribe en
+                               properties.area. aria-live porque cambia al escribir. -->
+                          <p class="sum" aria-live="polite">
+                            <span class="sum__lb">{{ t('scanner.dims.totalLabel') }}</span>
+                            <span class="sum__v tnum">{{ total() }}<small>m²</small></span>
+                          </p>
+                        </div>
+                      </section>
+
+                      <div role="alert">
+                        @if (errorKey() || errorText(); as _) {
+                          <p class="msg msg--error">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                              aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+                            @if (errorKey(); as key) { {{ t(key) }} } @else { {{ errorText() }} }
+                          </p>
                         }
                       </div>
-                    }
 
-                    <div class="tour-add">
-                      <input [id]="'tour-' + r.id" class="input mono" type="url"
-                        placeholder="https://my.matterport.com/show/?m=XXXXXXXX"
-                        [(ngModel)]="newTour" (keydown.enter)="$event.preventDefault(); addTour()" />
-                      <button type="button" class="btn btn--ghost" (click)="addTour()">{{ t('scanner.tour.add') }}</button>
-                    </div>
-                    <small class="field__hint">{{ t('scanner.tour.note') }}</small>
-                  </div>
-
-                  <!-- Fotos -->
-                  <div class="field">
-                    <span class="field__label">{{ t('scanner.photos.label') }}</span>
-                    <app-photo-picker
-                      [existing]="photos()"
-                      [disabled]="busy()"
-                      (existingRemove)="deletePhoto($event)"
-                    />
-                  </div>
-
-                  <!-- Dimensiones: el dato que distingue a Rentaree. Nace aquí, así
-                       que el bloque va marcado en azul-confianza. -->
-                  <div class="dims">
-                    <div class="dims__title">
-                      <span class="badge badge--trust">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M2 8h20v8H2z"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3"/>
-                        </svg>
-                        {{ t('scanner.dims.title') }}
-                      </span>
-                      <p class="dims__lead">{{ t('scanner.dims.lead') }}</p>
-                    </div>
-
-                    <!-- Cabecera decorativa: cada campo lleva su propia etiqueta
-                         (visible en móvil, para lector de pantalla siempre). -->
-                    <div class="dims__head" aria-hidden="true">
-                      <span>{{ t('scanner.dims.room') }}</span>
-                      <span>{{ t('scanner.dims.width') }}</span>
-                      <span>{{ t('scanner.dims.length') }}</span>
-                      <span>{{ t('scanner.dims.area') }}</span>
-                      <span></span>
-                    </div>
-                    @for (d of dims(); track $index) {
-                      <div class="dims__row">
-                        <div class="dims__cell">
-                          <label class="dims__label" [for]="'rm' + $index">{{ t('scanner.dims.room') }}</label>
-                          <input [id]="'rm' + $index" class="input"
-                            [placeholder]="t('scanner.dims.roomPlaceholder')" [(ngModel)]="d.room_name" />
-                        </div>
-                        <div class="dims__cell">
-                          <label class="dims__label" [for]="'wd' + $index">{{ t('scanner.dims.width') }}</label>
-                          <input [id]="'wd' + $index" class="input mono" type="number" step="0.01"
-                            [(ngModel)]="d.width" (ngModelChange)="recalc(d)" />
-                        </div>
-                        <div class="dims__cell">
-                          <label class="dims__label" [for]="'ln' + $index">{{ t('scanner.dims.length') }}</label>
-                          <input [id]="'ln' + $index" class="input mono" type="number" step="0.01"
-                            [(ngModel)]="d.length" (ngModelChange)="recalc(d)" />
-                        </div>
-                        <div class="dims__cell">
-                          <label class="dims__label" [for]="'ar' + $index">{{ t('scanner.dims.area') }}</label>
-                          <input [id]="'ar' + $index" class="input mono" type="number" step="0.01"
-                            [(ngModel)]="d.area" />
-                        </div>
-                        <button class="del" type="button" (click)="removeRow($index)"
-                          [attr.aria-label]="t('scanner.dims.removeRow', { n: $index + 1 })">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                      <!-- Pegadas abajo: el panel es largo y «guardar» no puede
+                           quedar al final del scroll. -->
+                      <div class="actions">
+                        @if (busy()) {
+                          @if (uploaded(); as u) {
+                            <mat-progress-bar mode="determinate" [value]="(u.done / u.total) * 100"
+                              [attr.aria-label]="t('scanner.uploading', { done: u.done, total: u.total })" />
+                          } @else {
+                            <mat-progress-bar mode="indeterminate" [attr.aria-label]="t('scanner.saving')" />
+                          }
+                        }
+                        <button mat-flat-button type="button" (click)="save(r)" [disabled]="busy()">
+                          @if (busy()) {
+                            @if (uploaded(); as u) {
+                              {{ t('scanner.uploading', { done: u.done, total: u.total }) }}
+                            } @else {
+                              {{ t('scanner.saving') }}
+                            }
+                          } @else {
+                            {{ t('scanner.save') }}
+                          }
                         </button>
+                        <a mat-stroked-button [routerLink]="['/propiedad', r.property_id]">{{ t('scanner.viewProperty') }}</a>
                       </div>
                     }
-                    <div class="dims__foot">
-                      <button class="btn btn--ghost" type="button" (click)="addRow()">
-                        {{ t('scanner.dims.add') }}
-                      </button>
-                      <!-- El total no se teclea: es la suma que se escribe en
-                           properties.area. aria-live porque cambia al escribir. -->
-                      <span class="total" aria-live="polite">
-                        {{ t('scanner.dims.total', { total: total() }) }}
-                      </span>
-                    </div>
                   </div>
-
-                  <div role="alert">
-                    @if (errorKey() || errorText(); as _) {
-                      <p class="msg msg--error">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                          aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-                        @if (errorKey(); as key) { {{ t(key) }} } @else { {{ errorText() }} }
-                      </p>
-                    }
-                  </div>
-                  <div role="status">
-                    @if (saved()) {
-                      <p class="msg msg--ok">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="m4 12 5 5L20 6"/>
-                        </svg>
-                        {{ t('scanner.saved') }}
-                      </p>
-                    }
-                  </div>
-
-                  <div class="actions">
-                    <button class="btn btn--primary" (click)="save(r)" [disabled]="busy()">
-                      @if (busy()) {
-                        @if (uploaded(); as u) {
-                          {{ t('scanner.uploading', { done: u.done, total: u.total }) }}
-                        } @else {
-                          {{ t('scanner.saving') }}
-                        }
-                      } @else {
-                        {{ t('scanner.save') }}
-                      }
-                    </button>
-                    <a class="btn btn--ghost" [routerLink]="['/propiedad', r.property_id]">
-                      {{ t('scanner.viewProperty') }}
-                    </a>
-                  </div>
-                </div>
-              }
+                }
+              </div>
             </article>
           }
         </div>
@@ -247,132 +335,158 @@ export function scanStatusKey(status: ScanStatus): string {
   `,
   styles: [`
     :host { display: block; min-height: 100dvh; }
-    .wrap { max-width: 900px; margin: 0 auto; padding: var(--space-2xl) var(--page-gutter) var(--space-4xl); }
-    h1 { font-size: var(--text-3xl); margin-bottom: 6px; }
-    .lead { color: var(--ink-2); font-size: var(--text-base); margin: 0 0 var(--space-lg); }
-    .state { padding: var(--space-4xl) var(--space-lg); text-align: center; color: var(--ink-3); }
-    .state__title { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); color: var(--ink); margin: 0 0 6px; }
+    .page { max-width: 960px; padding-bottom: var(--s7); }
+    .state { padding: var(--s7) var(--s4); text-align: center; color: var(--ink3); }
+    .state--sm { padding: var(--s5) 0; }
 
-    .list { display: grid; gap: var(--space-md); }
-    .req { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-    .req:hover { box-shadow: var(--shadow); }
-    .req--open { border-color: var(--line-strong); box-shadow: var(--shadow); }
+    .empty { padding: var(--s7) var(--s5); text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+    .empty__art { width: 120px; height: 80px; margin-bottom: var(--s3); fill: none; stroke: var(--sand2); stroke-width: 1.5; }
+    .empty h2 { font-size: var(--fs-h3); }
+    .empty p { color: var(--ink2); max-width: 44ch; }
 
-    /* El <h2> solo existe para que las visitas sean navegables por encabezados;
-       todo el aspecto vive en el botón. */
-    .req__h { margin: 0; font: inherit; }
-    .req__toggle {
-      display: flex; width: 100%; align-items: center; gap: var(--space-md);
-      padding: var(--space-md) var(--space-lg); text-align: left;
-      font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
-      transition: background var(--dur-fast) var(--ease-out);
+    /* Móvil: la próxima visita a todo el ancho y las dos cifras debajo. */
+    .kpis { margin-bottom: var(--s5); grid-template-columns: 1fr 1fr; }
+    .kpi--hero { grid-column: 1 / -1; border-right: 0; }
+    .kpi--hero .kpi__v { font-size: var(--fs-h3); line-height: 1.15; }
+    @media (min-width: 640px) {
+      .kpis { grid-template-columns: 1.6fr 1fr 1fr; }
+      .kpi--hero { grid-column: auto; }
     }
-    .req__toggle:hover { background: var(--surface-2); }
-    .req__txt { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-    .exp { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
-    .addr { font-size: var(--text-base); font-weight: 600; color: var(--ink); }
-    .when { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); }
-    .when--none { color: var(--ink-3); }
-    .req__caret { width: 20px; height: 20px; flex: none; color: var(--ink-3); transition: transform var(--dur-fast) var(--ease-out); }
-    .req--open .req__caret { transform: rotate(180deg); }
 
-    .req__body { padding: var(--space-md) var(--space-lg) var(--space-lg); border-top: 1px solid var(--line); }
+    .list { display: flex; flex-direction: column; gap: var(--s3); }
+    .req { overflow: clip; scroll-margin-top: calc(var(--top) + var(--s3)); transition: border-color var(--dur-fast) ease; }
+    .req.is-on { border-color: var(--line2); }
 
-    /* Cliente a visitar + ubicación en el mapa */
-    .visit { display: flex; flex-direction: column; gap: var(--space-lg); margin: var(--space-md) 0 var(--space-lg); }
-    .visit__client { display: flex; flex-direction: column; gap: 4px; }
-    .visit__name { margin: 6px 0 8px; font-weight: 500; font-size: var(--text-base); color: var(--ink); }
-    .visit__row { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-2); }
-    .visit__row:hover { color: var(--accent); }
-    .visit__map { display: flex; flex-direction: column; gap: var(--space-sm); }
-    .visit__addr { margin: 0; font-size: var(--text-sm); color: var(--ink-2); }
-    /* Mismo formato que el visor de fotos/recorrido 3D de la ficha (16/9, ancho completo). */
-    .map-box { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
-    .map-box--big { aspect-ratio: auto; height: 75vh; }
-    /* .btn.btn--ghost.btn--sm.scrim: solo posiciona, no redefine el botón. */
-    .map-box__btn { position: absolute; top: 10px; left: 10px; z-index: 2; }
-
-    /* Recorridos 3D: los dos primeros a ancho completo (= mapa); el resto, 2 por fila */
-    .tours { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); margin-bottom: var(--space-md); }
-    .tour { position: relative; margin: 0; grid-column: span 1; aspect-ratio: 16 / 9;
-      border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); }
-    .tour:nth-child(1), .tour:nth-child(2) { grid-column: 1 / -1; }
-    .tour__frame { width: 100%; height: 100%; border: 0; display: block; }
-    /* Botón compacto sobre la imagen: 28px visibles, 44px táctiles vía ::after. */
-    .tour__del { position: absolute; top: 8px; right: 8px; z-index: 2;
-      width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer;
-      color: var(--scrim-ink); background: var(--scrim); backdrop-filter: blur(8px);
-      border: 0; border-radius: var(--radius); }
-    .tour__del svg { width: 16px; height: 16px; }
-    .tour__del::after { content: ''; position: absolute; inset: 50% auto auto 50%;
-      width: var(--touch); height: var(--touch); transform: translate(-50%, -50%); }
-    .tour__del:hover { background: var(--danger); color: var(--danger-ink); }
-    .tour-add { display: flex; gap: var(--space-sm); align-items: center; }
-    .tour-add .input { flex: 1; }
-    @media (max-width: 640px) { .tours { grid-template-columns: 1fr; } }
-
-    .field { margin: var(--space-lg) 0; }
-    .mono { font-family: var(--font-mono); }
-
-    .dims { margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: 1px solid var(--line); }
-    .dims__title { display: flex; flex-direction: column; gap: var(--space-sm); align-items: flex-start; margin-bottom: var(--space-lg); }
-    .dims__lead { margin: 0; font-size: var(--text-sm); color: var(--ink-3); }
-    .dims__head, .dims__row { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr var(--touch); gap: var(--space-sm); align-items: end; }
-    .dims__head { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: var(--space-sm); }
-    .dims__row { margin-bottom: var(--space-sm); }
-    .dims__cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    /* En ancho, la cabecera de columna hace de etiqueta visible y la propia
-       etiqueta se oculta a la vista pero no al lector. En estrecho la cabecera
-       desaparece, así que la etiqueta se muestra: sin ella, «ancho», «largo» y
-       «superficie» son tres campos numéricos indistinguibles. */
-    .dims__label {
-      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    /* El h2 existe para navegar por encabezados; el aspecto vive en el botón. */
+    .req__h { font: inherit; }
+    .req__t {
+      display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 76px;
+      padding: var(--s3) var(--s4); text-align: left; background: none; border: 0; cursor: pointer;
+      border-radius: inherit;
     }
-    .dims__row .input { padding: 9px 10px; min-height: 40px; }
-    .del {
-      position: relative; display: grid; place-items: center;
-      width: var(--touch); height: var(--touch);
-      border: 0; background: none; color: var(--ink-3); cursor: pointer;
-      border-radius: var(--radius); transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    .req__t:focus-visible { outline-offset: -2px; }
+    .cal {
+      flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 52px; height: 56px; border-radius: var(--r-sm); background: var(--linen); color: var(--ink);
     }
-    .del svg { width: 18px; height: 18px; }
-    .del:hover { color: var(--danger); background: var(--danger-050); }
-    .dims__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; margin-top: var(--space-md); }
-    .total { font-family: var(--font-mono); font-size: var(--text-base); font-weight: 600; color: var(--ink); }
+    .cal--none { color: var(--ink3); background: transparent; border: 1px dashed var(--line2); }
+    .cal__d { font-family: var(--serif); font-size: 24px; font-weight: 600; line-height: 1; font-variant-numeric: lining-nums; }
+    .cal__m { margin-top: 2px; font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bronze-d); }
+    .req__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .req__exp { font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink3); }
+    .req__addr { font-family: var(--serif); font-size: var(--fs-h3); font-weight: 600; line-height: 1.15; color: var(--ink); }
+    .req__when { font-size: var(--fs-xs); color: var(--ink2); }
+    .req__caret { color: var(--ink3); transition: transform var(--dur) var(--ease-out); }
+    .req.is-on .req__caret { transform: rotate(180deg); }
+    @media (hover: hover) and (pointer: fine) {
+      .req__t:hover { background: var(--linen); }
+      .req__t:hover .cal:not(.cal--none) { background: var(--card); }
+    }
+    @media (max-width: 559px) {
+      /* El estado baja bajo la dirección: en una fila no caben las tres cosas. */
+      .req__t { flex-wrap: wrap; }
+      .req__txt { flex-basis: calc(100% - 52px - 20px - 2 * var(--s3)); }
+      .req__t > .chip { order: 4; margin-left: calc(52px + var(--s3)); }
+    }
 
-    .msg { margin-top: var(--space-md); }
-    .actions { display: flex; gap: var(--space-sm); margin-top: var(--space-lg); flex-wrap: wrap; }
+    .req__panel:empty { display: none; }
+    .req__b { padding: 0 var(--s4) 0; border-top: 1px solid var(--line); }
 
-    @media (max-width: 720px) {
-      .dims__head { display: none; }
-      .dims__row {
-        grid-template-columns: 1fr 1fr;
-        padding: var(--space-md); margin-bottom: var(--space-md);
-        background: var(--surface-2); border-radius: var(--radius-lg);
+    .sub { padding-block: var(--s5); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+    .sub--rule { border-top: 1px solid var(--line); }
+    .sub h3 { font-size: var(--fs-h3); }
+    .sub__h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+    .sub__lead { color: var(--ink2); font-size: var(--fs-sm); }
+
+    .visit { display: grid; gap: 0 var(--s6); }
+    .client { font-weight: 600; font-size: var(--fs-base); }
+    .client__a { display: flex; flex-wrap: wrap; gap: var(--s2); }
+    .client__a a { max-width: 100%; }
+    .mat-mdc-outlined-button .i { width: 18px; height: 18px; margin-right: var(--s2); }
+    .ell { display: inline-block; max-width: min(56vw, 30ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+    .loc { position: relative; height: 240px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); }
+    .loc--big { height: min(70dvh, 560px); }
+    .loc__btn { position: absolute; left: 10px; top: 10px; z-index: 2; }
+
+    .tours { display: grid; gap: var(--s3); }
+    .tour { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: var(--linen); }
+    .tour iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .tour__del { position: absolute; top: 6px; right: 6px; z-index: 2; background: var(--scrim); color: var(--ink); }
+    .tour-add { display: grid; gap: var(--s2); align-items: start; }
+    .tour-add__btn { height: 48px; }
+
+    .rooms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+    .room {
+      display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); align-items: start;
+      padding: var(--s3); border-radius: var(--r-sm); background: var(--linen);
+    }
+    .room__n { display: none; }
+    .room__name { grid-column: 1 / -1; }
+    .room__del { justify-self: end; align-self: center; color: var(--ink2); }
+    .dims__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s2); }
+    /* El total es una medida derivada: lleva la tinta de verificado. */
+    .sum { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: auto; }
+    .sum__lb { font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink3); }
+    .sum__v { font-family: var(--serif); font-size: var(--fs-kpi); font-weight: 600; line-height: 1; color: var(--slate-ink); }
+    .sum__v small { font-family: var(--font); font-size: var(--fs-xs); font-weight: 600; margin-left: 4px; color: var(--ink3); }
+
+    .actions {
+      position: sticky; bottom: 0; z-index: var(--z-sticky);
+      display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center;
+      margin-inline: calc(-1 * var(--s4)); padding: var(--s3) var(--s4) var(--s4);
+      background: linear-gradient(to top, var(--card) 78%, transparent);
+    }
+    .actions mat-progress-bar { flex: 0 0 100%; }
+    .actions .mat-mdc-button-base { height: 48px; padding-inline: 24px; }
+    [role=alert] .msg { margin-top: var(--s3); }
+
+    @media (max-width: 759px) {
+      /* Encima de la barra de pestañas inferior. */
+      .actions { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+      .actions .mat-mdc-button-base { flex: 1 1 auto; }
+    }
+    @media (min-width: 640px) {
+      .tours { grid-template-columns: 1fr 1fr; }
+      .tour:only-child { grid-column: 1 / -1; }
+      .tour-add { grid-template-columns: 1fr auto; }
+    }
+    @media (min-width: 760px) {
+      .req__t { padding: var(--s3) var(--s5); }
+      .req__b { padding-inline: var(--s5); }
+      .actions { margin-inline: calc(-1 * var(--s5)); padding-inline: var(--s5); }
+      .visit { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+      .loc { height: 260px; }
+      /* En ancho, una fila por pieza, con su número y sin fondo. */
+      .rooms { gap: 0; }
+      .room {
+        grid-template-columns: 24px minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)) 40px;
+        align-items: center; padding: var(--s2) 0; background: none; border-radius: 0;
+        border-bottom: 1px solid var(--line);
       }
-      .dims__cell:first-child { grid-column: 1 / -1; }
-      .dims__label { position: static; width: auto; height: auto; margin: 0; clip: auto;
-        font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
-      .del { justify-self: end; grid-column: 2; }
+      .room__n { display: block; font-size: var(--fs-xs); font-weight: 700; color: var(--ink3); }
+      .room__name { grid-column: auto; }
     }
   `],
 })
 export class ScannerDashboardComponent implements OnInit {
   private readonly svc = inject(ScanService);
   private readonly props = inject(PropertyService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly i18n = inject(TranslocoService);
   readonly auth = inject(AuthService);
 
   private readonly picker = viewChild(PhotoPickerComponent);
+  private readonly tourInput = viewChild<ElementRef<HTMLInputElement>>('tourInput');
 
   readonly requests = signal<ScanRequestFull[]>([]);
   readonly loading = signal(true);
   readonly openId = signal<string | null>(null);
+  /** Cargando lo ya registrado de la visita recién abierta. */
+  readonly panelLoading = signal(false);
   readonly dims = signal<DimensionInput[]>([]);
   readonly photos = signal<PropertyMedia[]>([]);
   readonly uploaded = signal<{ done: number; total: number } | null>(null);
   readonly busy = signal(false);
-  readonly saved = signal(false);
   /** Mapa de ubicación ampliado (solo hay una visita abierta a la vez). */
   readonly mapBig = signal(false);
 
@@ -382,11 +496,27 @@ export class ScannerDashboardComponent implements OnInit {
 
   /** Recorridos 3D guardados/añadidos de la propiedad. */
   readonly tours = signal<{ id?: string; embed_url: string }[]>([]);
-  /** URL del recorrido que se está por añadir. */
-  newTour = '';
+  /**
+   * URL del recorrido que se está por añadir. La validación del host vive en
+   * el control para que el error salga bajo el campo (mat-error, anunciado).
+   */
+  readonly tourCtrl = new FormControl('', { nonNullable: true, validators: [Validators.pattern(TOUR_HOST)] });
 
-  /** Hosts permitidos para el recorrido 3D (espejo de la validación RLS/allowlist). */
-  private readonly TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\//;
+  /** Visitas pendientes (ni terminadas ni canceladas). */
+  readonly pendingCount = computed(
+    () => this.requests().filter((r) => r.status !== 'completado' && r.status !== 'cancelado').length,
+  );
+  readonly doneCount = computed(() => this.requests().filter((r) => r.status === 'completado').length);
+
+  /** Próxima visita planificada y pendiente, desde ahora. */
+  readonly next = computed(() => {
+    const now = new Date().toISOString();
+    const r = this.requests().find(
+      (x) => x.scheduled_at && x.scheduled_at >= now && x.status !== 'completado' && x.status !== 'cancelado',
+    );
+    const d = r ? formatDateParts(r.scheduled_at) : null;
+    return r && d ? { when: `${d.day} ${d.month} · ${d.time}`, addr: buildAddress(r.properties) } : null;
+  });
 
   /**
    * La consulta de vista se resuelve *después* de pintar, así que el efecto ve
@@ -400,33 +530,22 @@ export class ScannerDashboardComponent implements OnInit {
       const el = this.cuerpo()?.nativeElement;
       // El desplegable añade media pantalla de golpe; la entrada indica de dónde
       // sale. `aparecer` no hace nada si el sistema pide movimiento reducido.
-      if (el) void aparecer(el);
+      if (el) void aparecer(el, { desplazamiento: 6 });
     });
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.loading.set(true);
+    await this.load();
+    this.loading.set(false);
   }
 
   statusKey(s: ScanStatus): string {
     return scanStatusKey(s);
   }
 
-  /** Añade la URL escrita a la lista de recorridos (validando el host). */
-  addTour(): void {
-    const url = this.newTour.trim();
-    if (!url) return;
-    if (!this.TOUR_HOST.test(url)) {
-      this.errorKey.set('scanner.errors.tourHost');
-      return;
-    }
-    this.clearError();
-    this.tours.update((rows) => [...rows, { embed_url: url }]);
-    this.newTour = '';
-  }
-
-  removeTour(i: number): void {
-    this.tours.update((rows) => rows.filter((_, idx) => idx !== i));
-  }
-
-  async ngOnInit(): Promise<void> {
-    await this.load();
+  chipFor(s: ScanStatus): string {
+    return scanStatusChip(s);
   }
 
   addr(r: ScanRequestFull): string {
@@ -436,6 +555,10 @@ export class ScannerDashboardComponent implements OnInit {
   /** Fecha + hora de la visita en el idioma activo. */
   when(iso: string | null): string {
     return formatDateTime(iso);
+  }
+
+  parts(iso: string | null): ReturnType<typeof formatDateParts> {
+    return formatDateParts(iso);
   }
 
   /**
@@ -451,44 +574,88 @@ export class ScannerDashboardComponent implements OnInit {
     return arr;
   }
 
+  /** Piezas con nombre: las que saveDimensions() va a guardar. */
+  measuredCount(): number {
+    return this.dims().filter((d) => d.room_name.trim() !== '').length;
+  }
+
+  /** Suma de las piezas en el idioma activo (84,60 en fr). */
   total(): string {
-    const t = this.dims().reduce((sum, d) => sum + (Number(d.area) || 0), 0);
-    return t.toFixed(2);
+    // Mismo criterio que saveDimensions(): una fila sin nombre no se guarda,
+    // así que tampoco cuenta en el total que se escribirá en properties.area.
+    return formatNumber(
+      this.dims()
+        .filter((d) => d.room_name.trim() !== '')
+        .reduce((sum, d) => sum + (Number(d.area) || 0), 0),
+    );
+  }
+
+  /** Añade la URL escrita a la lista de recorridos (validando el host). */
+  addTour(): void {
+    const url = this.tourCtrl.value.trim();
+    if (!url) return;
+    if (!this.tourValid()) return;
+    this.tours.update((rows) => [...rows, { embed_url: url }]);
+    this.tourCtrl.reset('');
+  }
+
+  removeTour(i: number): void {
+    this.tours.update((rows) => rows.filter((_, idx) => idx !== i));
   }
 
   /** Abre una solicitud y carga lo ya registrado. */
-  async toggle(r: ScanRequestFull): Promise<void> {
+  async toggle(r: ScanRequestFull, ev: Event): Promise<void> {
     this.clearError();
-    this.saved.set(false);
 
     if (this.openId() === r.id) {
       this.openId.set(null);
       return;
     }
+    const card = (ev.currentTarget as HTMLElement).closest('article');
     this.openId.set(r.id);
     this.mapBig.set(false);
-    this.newTour = '';
+    this.tourCtrl.reset('');
     this.tours.set([]);
     this.photos.set([]);
+    this.dims.set([]);
 
-    // Recorridos 3D ya guardados (se muestran embebidos).
-    this.tours.set(
-      (await this.svc.listTours(r.property_id)).map((m) => ({ id: m.id, embed_url: m.embed_url ?? '' })),
-    );
-    this.photos.set(await this.props.listPhotos(r.property_id));
+    // Si se cierra otra visita más arriba, la que se abre sube de golpe y puede
+    // salir de la pantalla: se la vuelve a traer (sin animar si se pide menos
+    // movimiento).
+    requestAnimationFrame(() => {
+      if (card && card.getBoundingClientRect().top < 0) {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        card.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+      }
+    });
 
-    const existing = await this.svc.listDimensions(r.property_id);
-    this.dims.set(
-      existing.length
-        ? existing.map((d) => ({
-            room_name: d.room_name,
-            width: d.width,
-            length: d.length,
-            area: d.area,
-            unit: d.unit,
-          }))
-        : [this.emptyRow()],
-    );
+    this.panelLoading.set(true);
+    try {
+      const [tours, photos, existing] = await Promise.all([
+        this.svc.listTours(r.property_id),
+        this.props.listPhotos(r.property_id),
+        this.svc.listDimensions(r.property_id),
+      ]);
+      // Si mientras tanto se abrió otra visita, esta respuesta ya no vale.
+      if (this.openId() !== r.id) return;
+      this.tours.set(tours.map((m) => ({ id: m.id, embed_url: m.embed_url ?? '' })));
+      this.photos.set(photos);
+      this.dims.set(
+        existing.length
+          ? existing.map((d) => ({
+              room_name: d.room_name,
+              width: d.width,
+              length: d.length,
+              area: d.area,
+              unit: d.unit,
+            }))
+          : [this.emptyRow()],
+      );
+    } catch (e) {
+      this.showError(e, 'scanner.errors.load');
+    } finally {
+      if (this.openId() === r.id) this.panelLoading.set(false);
+    }
   }
 
   addRow(): void {
@@ -513,24 +680,34 @@ export class ScannerDashboardComponent implements OnInit {
       await this.props.deletePhoto(m);
       this.photos.update((rows) => rows.filter((p) => p.id !== m.id));
     } catch {
-      this.errorKey.set('scanner.errors.deletePhoto');
+      // La foto sigue a la vista, así que el estado se explica solo: basta un aviso.
+      this.snack.open(this.i18n.translate('scanner.errors.deletePhoto'), undefined, {
+        panelClass: 'snack--error',
+        politeness: 'assertive',
+        duration: 7000,
+      });
     }
   }
 
   async save(r: ScanRequestFull): Promise<void> {
-    this.busy.set(true);
     this.clearError();
-    this.saved.set(false);
+    // Lo que quede escrito en el campo también se guarda, si es válido.
+    if (!this.tourValid()) return;
+
+    this.busy.set(true);
     try {
       // Todos los recorridos (los guardados/añadidos + el que quede en el campo).
-      const urls = [...this.tours().map((t) => t.embed_url), this.newTour]
+      // saveTours() es delete-then-insert: hay que mandar el conjunto completo.
+      const urls = [...this.tours().map((t) => t.embed_url), this.tourCtrl.value]
         .map((u) => u.trim())
         .filter(Boolean);
-      if (urls.some((u) => !this.TOUR_HOST.test(u))) {
+      if (urls.some((u) => !TOUR_HOST.test(u))) {
         this.errorKey.set('scanner.errors.tourHost');
         return;
       }
       await this.svc.saveTours(r.property_id, urls);
+      this.tours.set(urls.map((embed_url) => ({ embed_url })));
+      this.tourCtrl.reset('');
 
       // Las nuevas fotos van detrás de las que ya estaban.
       const files = this.picker()?.files() ?? [];
@@ -545,19 +722,36 @@ export class ScannerDashboardComponent implements OnInit {
         this.photos.set(await this.props.listPhotos(r.property_id));
       }
 
+      // También delete-then-insert; recalcula properties.area como la suma.
       await this.svc.saveDimensions(r.property_id, this.dims());
       await this.svc.updateStatus(r.id, 'completado');
 
-      this.saved.set(true);
+      this.snack.open(this.i18n.translate('scanner.saved'));
       await this.load();
     } catch (e) {
-      const raw = errorMessage(e, '');
-      this.errorKey.set(raw ? null : 'scanner.errors.save');
-      this.errorText.set(raw || null);
+      this.showError(e, 'scanner.errors.save');
     } finally {
       this.uploaded.set(null);
       this.busy.set(false);
     }
+  }
+
+  /**
+   * Valida el campo de recorrido. Si no vale, enseña el error bajo el campo y
+   * le pasa el foco: el lector lee la etiqueta y el error asociado.
+   */
+  private tourValid(): boolean {
+    if (this.tourCtrl.valid) return true;
+    this.tourCtrl.markAsTouched();
+    this.tourInput()?.nativeElement.focus();
+    return false;
+  }
+
+  /** Con mensaje de Supabase se muestra tal cual; sin él, la clave genérica. */
+  private showError(e: unknown, fallbackKey: string): void {
+    const raw = errorMessage(e, '');
+    this.errorKey.set(raw ? null : fallbackKey);
+    this.errorText.set(raw || null);
   }
 
   private clearError(): void {
@@ -569,10 +763,13 @@ export class ScannerDashboardComponent implements OnInit {
     return { room_name: '', width: null, length: null, area: null, unit: 'm' };
   }
 
+  /**
+   * Agenda: visitas ordenadas por fecha (las agendadas primero, sin fecha al
+   * final). Sin estado de carga: al recargar tras guardar, la visita abierta
+   * conserva su DOM (el @for sigue la fila por id).
+   */
   private async load(): Promise<void> {
-    this.loading.set(true);
     try {
-      // Agenda: visitas ordenadas por fecha (las agendadas primero, sin fecha al final).
       const rows = await this.svc.listRequests();
       rows.sort((a, b) => {
         if (!a.scheduled_at && !b.scheduled_at) return 0;
@@ -583,8 +780,6 @@ export class ScannerDashboardComponent implements OnInit {
       this.requests.set(rows);
     } catch {
       this.requests.set([]);
-    } finally {
-      this.loading.set(false);
     }
   }
 }

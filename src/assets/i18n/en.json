@@ -11,7 +11,8 @@
     "back": "Back",
     "loading": "Loading…",
     "saving": "Saving…",
-    "genericError": "Something went wrong. Please try again."
+    "genericError": "Something went wrong. Please try again.",
+    "close": "Close"
   },
   "nav": {
     "properties": "Properties",
@@ -19,7 +20,11 @@
     "scans": "Scans",
     "admin": "Admin",
     "newProperty": "New property",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "main": "Main navigation",
+    "account": "My account",
+    "publish": "Publish",
+    "skip": "Skip to content"
   },
   "roles": {
     "cliente": "Client",
@@ -58,7 +63,8 @@
       "password": "Password",
       "firstName": "First name",
       "lastName": "Last name",
-      "phone": "Phone"
+      "phone": "Phone",
+      "showPassword": "Show password"
     },
     "login": {
       "submit": "Sign in",
@@ -73,7 +79,8 @@
       "email": "Enter a valid email address.",
       "password": "Enter your password.",
       "phone": "Enter a valid phone number.",
-      "passwordMin": "At least 8 characters."
+      "passwordMin": "At least 8 characters.",
+      "required": "This field is required."
     },
     "errors": {
       "invalidCredentials": "Incorrect email or password.",
@@ -95,7 +102,7 @@
     "badge": "3D interiors",
     "signIn": "Sign in",
     "hero": {
-      "eyebrow": "3D technology · Quebec",
+      "eyebrow": "Informed decisions · Québec",
       "title1": "Rent knowing",
       "title2": "exactly what you're renting.",
       "lead": "Every property includes photos, a 3D tour and the real dimensions of each room, taken from the scan itself. No surprises on move-in day.",
@@ -195,8 +202,10 @@
       "dims": {
         "k": "Real dimensions",
         "v": "Every room measured during the scan. The total area is their sum."
-      }
-    }
+      },
+      "total": "Total area"
+    },
+    "motto": "The platform that connects owners with renters."
   },
   "property": {
     "perMonth": "/month",
@@ -210,7 +219,8 @@
       "otro": "Other"
     },
     "search": {
-      "placeholder": "City, address or neighbourhood"
+      "placeholder": "City, address or neighbourhood",
+      "label": "Search for a property"
     },
     "filters": {
       "button": "Filters",
@@ -220,12 +230,15 @@
       "min": "Min",
       "max": "Max",
       "clear": "Clear filters",
-      "scanned": "With 3D scan"
+      "scanned": "With 3D scan",
+      "quick": "Quick filters",
+      "showResults": "Show {{count}} results"
     },
     "results": "{{count}} results",
     "view": {
       "list": "List",
-      "map": "Map"
+      "map": "Map",
+      "label": "View"
     },
     "sort": {
       "label": "Sort",
@@ -241,7 +254,8 @@
     "list": {
       "searching": "Searching properties…",
       "emptyTitle": "No results",
-      "emptySub": "Adjust the filters or widen the search area."
+      "emptySub": "Adjust the filters or widen the search area.",
+      "heading": "Properties for rent"
     },
     "card": {
       "bedroomsShort": "bd",
@@ -377,11 +391,11 @@
       "tabs": {
         "photos": "Photos",
         "tour": "3D tour",
-        "plan": "Floor plan"
+        "plan": "Floor plan",
+        "model": "3D model"
       },
       "tourTitle": "3D tour of the property",
       "planAlt": "Floor plan of the property",
-      "photoAlt": "Photo of the property",
       "prevPhoto": "Previous photo",
       "nextPhoto": "Next photo",
       "noScan": "This property doesn't have a 3D scan yet.",
@@ -392,7 +406,9 @@
         "width": "Width",
         "length": "Length",
         "area": "Area",
-        "empty": "The dimensions of this property haven't been recorded yet."
+        "empty": "The dimensions of this property haven't been recorded yet.",
+        "total": "Total (sum of rooms)",
+        "showRoom": "Show {{room}} in the 3D model"
       },
       "description": "Description",
       "contact": {
@@ -419,13 +435,35 @@
         "more": "Show more"
       },
       "edit": "Edit",
-      "goToPhoto": "Go to photo {{n}}"
+      "goToPhoto": "Go to photo {{n}}",
+      "viewer": "Property viewer",
+      "photoAltN": "Photo {{n}} of {{total}}",
+      "tourBadge": "Scanned on site",
+      "openTour": "Open the tour"
     },
     "status": {
       "borrador": "Draft",
       "disponible": "Available",
       "alquilada": "Rented",
       "inactiva": "Inactive"
+    },
+    "model": {
+      "badge": "Measured dimensions",
+      "aria": "3D model: {{count}} rooms, {{area}} in total",
+      "loading": "Loading the model…",
+      "unsupported": "This device can't display the 3D model. The dimensions are still in the table below.",
+      "tapToExplore": "Tap to explore",
+      "clickToExplore": "Click to explore",
+      "done": "Done",
+      "viewLabel": "Model view",
+      "view3d": "3D",
+      "viewTop": "Top",
+      "recenter": "Recenter",
+      "full": "Full screen",
+      "exitFull": "Exit full screen",
+      "hintTouch": "One finger to rotate, two to zoom and pan. Tap a room to highlight it.",
+      "hintMouse": "Drag to rotate · scroll to zoom · right-click to pan · click a room to highlight it.",
+      "note": "Each room has its real dimensions, measured during the 3D scan. Their layout is approximate."
     }
   },
   "scan": {
@@ -453,7 +491,9 @@
       "label": "3D tour (Matterport)",
       "note": "In Matterport: Share → Embed. Paste the model URL here. You can add several.",
       "add": "Add",
-      "remove": "Remove tour"
+      "remove": "Remove tour {{n}}",
+      "url": "3D tour link",
+      "frame": "3D tour {{n}}"
     },
     "photos": {
       "label": "Property photos"
@@ -464,11 +504,11 @@
       "length": "Length (m)",
       "area": "Area (m²)",
       "roomPlaceholder": "Living room",
-      "add": "+ Room",
-      "total": "Total: {{total}} m²",
+      "add": "Add a room",
       "title": "Measured dimensions",
       "lead": "The total area is the sum of these rooms — it is never typed in.",
-      "removeRow": "Remove room {{n}}"
+      "removeRow": "Remove room {{n}}",
+      "totalLabel": "Total area"
     },
     "save": "Save and complete",
     "saving": "Saving…",
@@ -478,7 +518,15 @@
     "errors": {
       "tourHost": "The link must be from Matterport, Kuula or Polycam.",
       "save": "Could not save. Please try again.",
-      "deletePhoto": "Could not delete the photo. Please try again."
+      "deletePhoto": "Could not delete the photo. Please try again.",
+      "load": "This visit could not be loaded. Please try again."
+    },
+    "kpi": {
+      "label": "Summary of your visits",
+      "next": "Next visit",
+      "nextNone": "No visit scheduled",
+      "pending": "To do",
+      "done": "Completed"
     }
   },
   "admin": {
@@ -491,15 +539,14 @@
       "title": "Scan requests",
       "lead": "Assign a scanner to each visit.",
       "empty": "There are no scan requests.",
-      "expediente": "File",
       "property": "Property",
       "status": "Status",
       "scanner": "Assigned scanner",
       "schedule": "Visit date",
       "unassigned": "— Unassigned —",
-      "view": "View listing",
       "scannerFor": "Scanner assigned to file {{exp}}",
-      "scheduleFor": "Visit date for file {{exp}}"
+      "scheduleFor": "Visit date for file {{exp}}",
+      "plan": "Schedule"
     },
     "users": {
       "title": "Users",
@@ -508,7 +555,11 @@
       "email": "Email",
       "phone": "Phone",
       "role": "Role",
-      "roleFor": "Role of {{name}}"
+      "roleFor": "Role of {{name}}",
+      "search": "Search for a person",
+      "you": "You",
+      "selfNote": "Your own role can't be changed here.",
+      "noMatch": "Nobody matches the search."
     },
     "errors": {
       "load": "The data could not be loaded.",
@@ -520,6 +571,32 @@
       "assign": "Scanner updated.",
       "schedule": "Visit scheduled.",
       "role": "Role updated."
+    },
+    "eyebrow": "Management",
+    "lead": "Assign scanners, schedule visits and manage access.",
+    "kpi": {
+      "label": "Scan summary",
+      "unassigned": "Unassigned",
+      "unassignedHint": "Requests to assign",
+      "requests": "Requests",
+      "scheduled": "Scheduled",
+      "done": "Completed"
+    },
+    "schedule": {
+      "title": "Schedule the visit",
+      "date": "Date",
+      "time": "Time",
+      "openCalendar": "Open calendar",
+      "clear": "Remove date",
+      "save": "Save",
+      "errors": {
+        "parse": "Invalid date. Pick it from the calendar.",
+        "past": "The date can't be in the past."
+      },
+      "dateHint": "YYYY-MM-DD"
     }
+  },
+  "brand": {
+    "tagline": "Rentals · Québec"
   }
 }

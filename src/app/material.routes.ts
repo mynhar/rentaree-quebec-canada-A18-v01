@@ -1,0 +1,118 @@
+import {
+  ENVIRONMENT_INITIALIZER,
+  EnvironmentInjector,
+  effect,
+  inject,
+} from '@angular/core';
+import { Routes } from '@angular/router';
+import { Dialog } from '@angular/cdk/dialog';
+import { DateAdapter, provideNativeDateAdapter } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { MAT_SNACK_BAR_DEFAULT_OPTIONS, MatSnackBar } from '@angular/material/snack-bar';
+import { authGuard } from './core/guards/auth.guard';
+import { roleGuard } from './core/guards/role.guard';
+import { LanguageService, LOCALES } from './core/i18n/language.service';
+import { LocalDateAdapter } from './core/util/local-date-adapter';
+
+/**
+ * Login y aplicación: todo lo que usa Angular Material.
+ *
+ * Vive en un archivo de rutas diferido A PROPÓSITO. Basta con importar un token
+ * de Material (DateAdapter, MAT_FORM_FIELD_DEFAULT_OPTIONS…) desde app.config o
+ * app.routes para que el FESM entero de material/core + CDK (~95 kB) entre en el
+ * paquete inicial, y la landing no usa Material. Aquí solo se descarga al entrar
+ * en /auth o en la app.
+ */
+export const MATERIAL_ROUTES: Routes = [
+  {
+    path: '',
+    providers: [
+      provideNativeDateAdapter(),
+      // Mismo adaptador, pero AAAA-MM-JJ tecleado se lee en hora local.
+      { provide: DateAdapter, useClass: LocalDateAdapter },
+      { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } },
+      // MatSnackBar es providedIn: 'root' y lee sus opciones del inyector raíz:
+      // se vuelve a proveer aquí para que use las de este nivel.
+      MatSnackBar,
+      // Lo mismo con los diálogos, y aquí con más motivo: un diálogo creado
+      // desde la raíz no ve el DateAdapter ni la apariencia de los campos de
+      // este nivel. MatDialog delega en el Dialog del CDK, así que van los dos.
+      Dialog,
+      MatDialog,
+      { provide: MAT_SNACK_BAR_DEFAULT_OPTIONS, useValue: { duration: 4000, horizontalPosition: 'center', verticalPosition: 'bottom' } },
+      // Calendarios (datepicker) en el idioma activo, y que lo sigan al cambiarlo.
+      {
+        provide: ENVIRONMENT_INITIALIZER,
+        multi: true,
+        useValue: () => {
+          const adapter = inject(DateAdapter);
+          const lang = inject(LanguageService).lang;
+          effect(() => adapter.setLocale(LOCALES[lang()]), { injector: inject(EnvironmentInjector) });
+        },
+      },
+    ],
+    children: [
+      {
+        path: 'auth',
+        loadComponent: () =>
+          import('./features/auth/auth.component').then((m) => m.AuthComponent),
+      },
+      {
+        path: 'completar-perfil',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/auth/complete-profile.component').then(
+            (m) => m.CompleteProfileComponent,
+          ),
+      },
+      {
+        path: 'quebec-city',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/properties/quebec-city/quebec-city.component').then(
+            (m) => m.QuebecCityComponent,
+          ),
+      },
+      {
+        path: 'quebec-city/nueva',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/properties/property-form/property-form.component').then(
+            (m) => m.PropertyFormComponent,
+          ),
+      },
+      {
+        path: 'propiedad/:id',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/properties/property-detail/property-detail.component').then(
+            (m) => m.PropertyDetailComponent,
+          ),
+      },
+      {
+        // Mismo formulario que el alta, en modo edición (precarga + update).
+        path: 'propiedad/:id/editar',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/properties/property-form/property-form.component').then(
+            (m) => m.PropertyFormComponent,
+          ),
+      },
+      {
+        path: 'escaner',
+        canActivate: [roleGuard(['escaner', 'administrador'])],
+        loadComponent: () =>
+          import('./features/scanning/scanner-dashboard.component').then(
+            (m) => m.ScannerDashboardComponent,
+          ),
+      },
+      {
+        path: 'admin',
+        canActivate: [roleGuard(['administrador'])],
+        loadComponent: () =>
+          import('./features/admin/admin.component').then((m) => m.AdminComponent),
+      },
+    ],
+  },
+];

@@ -1,85 +1,106 @@
-import { Component, HostListener, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  computed,
+  effect,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.component';
+import { BrandComponent } from '../../core/layout/brand.component';
+import { formatNumber } from '../../core/util/format';
 
+/** Habitaciones de ejemplo del bloque "dimensiones": el total ES la suma. */
+const SALAS = [
+  { k: 'salon', w: 4.2, l: 5.1 },
+  { k: 'chambre', w: 3.4, l: 3.9 },
+  { k: 'cuisine', w: 3.05, l: 3.6 },
+];
+
+/**
+ * Landing pública. CSS propio sobre CSS grid (sin Material), móvil primero.
+ *
+ * Movimiento (criterio de Emil Kowalski): una sola entrada del hero, escalonada
+ * de forma no uniforme; revelado de secciones al entrar en pantalla (una vez,
+ * solo opacity + transform, con ease-out fuerte); el plano se "dibuja" una vez
+ * porque explica lo que se vende. Nada de esto se repite ni bloquea la
+ * interacción, y con movimiento reducido queda en un simple fundido.
+ */
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [RouterLink, TranslocoDirective, LanguageSwitcherComponent],
+  imports: [RouterLink, TranslocoDirective, LanguageSwitcherComponent, BrandComponent],
+  host: { '[class.reveal-ready]': 'revealReady()' },
   template: `
-    <div class="lp" *transloco="let t">
-      <a class="skip" href="#contenu">{{ t('landing.skip') }}</a>
+    <ng-container *transloco="let t">
+      <a class="skip" href="#main">{{ t('landing.skip') }}</a>
+      <span #top class="sentinel" aria-hidden="true"></span>
 
       <header class="nav" [class.is-scrolled]="scrolled()">
-        <div class="nav__inner">
-          <a routerLink="/" class="mark">
-            Rentaree<span class="mark__tick" aria-hidden="true"></span>
-          </a>
-          <nav class="nav__center">
-            <a href="#incluye" class="nav__link">{{ t('landing.includes.nav') }}</a>
-            <a href="#steps" class="nav__link">{{ t('landing.steps.title') }}</a>
-            <a href="#escaneo" class="nav__link">{{ t('landing.scan.eyebrow') }}</a>
+        <div class="wrap nav__in">
+          <app-brand link="/" />
+          <nav class="nav__links" [attr.aria-label]="t('nav.main')">
+            <a href="#incluye">{{ t('landing.includes.nav') }}</a>
+            <a href="#steps">{{ t('landing.steps.title') }}</a>
+            <a href="#escaneo">{{ t('landing.scan.eyebrow') }}</a>
           </nav>
-          <div class="nav__right">
+          <div class="nav__end">
             <app-language-switcher />
-            <a routerLink="/auth" class="btn btn--primary btn--sm">{{ t('landing.signIn') }}</a>
+            <a routerLink="/auth" class="btn btn--pri">{{ t('landing.signIn') }}</a>
           </div>
         </div>
       </header>
 
-      <main id="contenu">
-        <!-- Hero. La prueba del diferenciador es el propio vídeo del escaneo:
-             antes esta columna llevaba un plano dibujado (decorativo) y el vídeo
-             quedaba enterrado en una sección aparte más abajo. -->
-        <section class="hero">
-          <div class="hero__text">
-            <p class="mono-label hero__eyebrow">{{ t('landing.hero.eyebrow') }}</p>
-            <h1>{{ t('landing.hero.title1') }} {{ t('landing.hero.title2') }}</h1>
-            <p class="lead">{{ t('landing.hero.lead') }}</p>
-            <div class="hero__cta">
-              <a routerLink="/auth" class="btn btn--primary">{{ t('landing.hero.ctaExplore') }}</a>
-              <a href="#escaneo" class="btn btn--ghost">{{ t('landing.hero.ctaScan') }}</a>
+      <main id="main">
+        <!-- HERO: la propuesta a la izquierda, la prueba (el escaneo real) a la derecha. -->
+        <section class="wrap hero">
+          <div class="hero__txt">
+            <span class="eyebrow in" style="--i:0">{{ t('landing.hero.eyebrow') }}</span>
+            <h1 class="display in" style="--i:1">
+              {{ t('landing.hero.title1') }} <em>{{ t('landing.hero.title2') }}</em>
+            </h1>
+            <p class="lead in" style="--i:2">{{ t('landing.hero.lead') }}</p>
+            <div class="cta in" style="--i:3">
+              <a routerLink="/auth" class="btn btn--pri btn--lg">
+                {{ t('landing.hero.ctaExplore') }}
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+              <a href="#escaneo" class="btn btn--lg">{{ t('landing.hero.ctaScan') }}</a>
             </div>
-            <ul class="proof">
+            <ul class="proof in" style="--i:4">
               <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
-                </svg>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
                 {{ t('landing.hero.proofTour') }}
               </li>
               <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 12h18"/><path d="M3 8v8"/><path d="M21 8v8"/>
-                  <path d="M8 10v4"/><path d="M13 10v4"/><path d="M18 10v4"/>
-                </svg>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M3 8v8M21 8v8M8 10v4M13 10v4M18 10v4"/></svg>
                 {{ t('landing.hero.proofDims') }}
               </li>
               <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
-                </svg>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 {{ t('landing.hero.proofPlaces') }}
               </li>
             </ul>
           </div>
 
-          <figure class="demo">
-            <!-- La reproducción automática se desactiva si el sistema pide menos
-                 movimiento (WCAG 2.3.3); los controles quedan siempre. -->
-            <video class="demo__video" src="videos/short-intro-480p.mp4"
-              [autoplay]="!reduceMotion()" [loop]="!reduceMotion()"
-              muted playsinline controls preload="metadata"
-              [attr.aria-label]="t('landing.video.title')"></video>
-            <figcaption class="demo__cap">
-              <span class="badge badge--trust">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
-                </svg>
+          <figure class="shot">
+            <div class="shot__frame">
+              <!-- Autoplay solo si el sistema no pide menos movimiento (WCAG 2.2.2);
+                   los controles quedan siempre. -->
+              <video src="videos/short-intro-480p.mp4"
+                [autoplay]="!reduceMotion()" [loop]="!reduceMotion()"
+                muted playsinline controls preload="metadata"
+                [attr.aria-label]="t('landing.video.title')"></video>
+              <span class="cota cota--a" aria-hidden="true">{{ t('landing.plan.salon') }} <b>{{ dim(4.2, 5.1) }}</b></span>
+              <span class="cota cota--b" aria-hidden="true">{{ t('landing.plan.cuisine') }} <b>{{ dim(3.05, 3.6) }}</b></span>
+            </div>
+            <figcaption>
+              <span class="trust">
+                <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
                 {{ t('landing.badge') }}
               </span>
               <span>{{ t('landing.video.caption') }}</span>
@@ -87,152 +108,131 @@ import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.com
           </figure>
         </section>
 
-        <!-- Qué trae cada anuncio. Sustituye a la tira de tres anuncios
-             inventados que enlazaban a /auth: aquello simulaba inventario real
-             y no explicaba nada. Aquí es donde aparece el azul --trust, el mismo
-             que marca el recorrido 3D en el listado. -->
-        <section id="incluye" class="includes">
-          <div class="section-head">
-            <p class="mono-label">{{ t('landing.includes.eyebrow') }}</p>
+        <!-- QUÉ TRAE CADA ANUNCIO: bento en grid. El azul pizarra solo en las dos
+             celdas que son el diferenciador. -->
+        <section id="incluye" class="wrap sec">
+          <header class="sec__h" #rv data-reveal>
+            <span class="eyebrow">{{ t('landing.includes.eyebrow') }}</span>
             <h2>{{ t('landing.includes.title') }}</h2>
             <p class="lead">{{ t('landing.includes.lead') }}</p>
-          </div>
-          <ul class="includes__grid">
-            <li class="feat">
-              <span class="feat__ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
-                  <circle cx="12" cy="13" r="3.5"/>
-                </svg>
-              </span>
-              <h3>{{ t('landing.includes.photos.k') }}</h3>
-              <p>{{ t('landing.includes.photos.v') }}</p>
-            </li>
-            <li class="feat feat--trust">
-              <span class="feat__ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
-                </svg>
-              </span>
+          </header>
+
+          <ul class="bento">
+            <li class="cell cell--tour" #rv data-reveal style="--d:0ms">
+              <span class="trust">{{ t('landing.badge') }}</span>
               <h3>{{ t('landing.includes.tour.k') }}</h3>
               <p>{{ t('landing.includes.tour.v') }}</p>
+              <svg class="iso" viewBox="0 0 220 140" aria-hidden="true">
+                <path d="M110 18 196 62 110 106 24 62Z"/>
+                <path d="M24 62v38l86 44 86-44V62"/>
+                <path d="M110 106v38M67 40l86 44M153 40 67 84"/>
+              </svg>
             </li>
-            <li class="feat feat--trust">
-              <span class="feat__ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 12h18"/><path d="M3 8v8"/><path d="M21 8v8"/>
-                  <path d="M8 10v4"/><path d="M13 10v4"/><path d="M18 10v4"/>
-                </svg>
-              </span>
-              <h3>{{ t('landing.includes.dims.k') }}</h3>
+
+            <li class="cell cell--dims" #rv data-reveal style="--d:70ms">
+              <span class="trust">{{ t('landing.includes.dims.k') }}</span>
               <p>{{ t('landing.includes.dims.v') }}</p>
+              <dl class="rooms">
+                @for (s of salas; track s.k) {
+                  <div>
+                    <dt>{{ t('landing.plan.' + s.k) }}</dt>
+                    <dd class="tnum">{{ dim(s.w, s.l) }} <b>{{ m2(s.w * s.l) }}</b></dd>
+                  </div>
+                }
+                <div class="rooms__tot">
+                  <dt>{{ t('landing.includes.total') }}</dt>
+                  <dd class="tnum"><b>{{ m2(total()) }}</b></dd>
+                </div>
+              </dl>
+            </li>
+
+            <li class="cell cell--photo" #rv data-reveal style="--d:120ms">
+              <svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <h3>{{ t('landing.includes.photos.k') }}</h3>
+              <p>{{ t('landing.includes.photos.v') }}</p>
             </li>
           </ul>
         </section>
 
-        <!-- Cómo funciona -->
-        <section id="steps" class="steps">
-          <div class="section-head">
-            <p class="mono-label">01 — 03</p>
+        <!-- CÓMO FUNCIONA -->
+        <section id="steps" class="wrap sec">
+          <header class="sec__h" #rv data-reveal>
+            <span class="eyebrow">01 — 03</span>
             <h2>{{ t('landing.steps.title') }}</h2>
-          </div>
-          <ol class="steps__grid">
-            <li class="step">
-              <span class="step__n">01</span>
-              <h3>{{ t('landing.steps.one.title') }}</h3>
-              <p>{{ t('landing.steps.one.text') }}</p>
-            </li>
-            <li class="step">
-              <span class="step__n">02</span>
-              <h3>{{ t('landing.steps.two.title') }}</h3>
-              <p>{{ t('landing.steps.two.text') }}</p>
-            </li>
-            <li class="step">
-              <span class="step__n">03</span>
-              <h3>{{ t('landing.steps.three.title') }}</h3>
-              <p>{{ t('landing.steps.three.text') }}</p>
-            </li>
-          </ol>
-          <p class="mono-label types__title">{{ t('landing.types.title') }}</p>
-          <div class="types">
-            @for (type of types; track type) {
-              <span class="tag">{{ t('property.types.' + type) }}</span>
+          </header>
+          <ol class="steps">
+            @for (s of pasos; track s; let i = $index) {
+              <li #rv data-reveal [style.--d]="(i * 60) + 'ms'">
+                <span class="steps__n">0{{ i + 1 }}</span>
+                <h3>{{ t('landing.steps.' + s + '.title') }}</h3>
+                <p>{{ t('landing.steps.' + s + '.text') }}</p>
+              </li>
             }
+          </ol>
+          <div class="types" #rv data-reveal>
+            <span class="eyebrow eyebrow--muted">{{ t('landing.types.title') }}</span>
+            <ul>
+              @for (type of types; track type) {
+                <li class="chip chip--nodot">{{ t('property.types.' + type) }}</li>
+              }
+            </ul>
           </div>
         </section>
 
-        <!-- Banda oscura: servicio de escaneo 3D (propietarios). El plano
-             dibujado vive aquí, donde ilustra lo que se vende, y no en el hero. -->
-        <section id="escaneo" class="scan">
-          <div class="scan__inner">
-            <div class="scan__text">
-              <p class="mono-label scan__eyebrow">{{ t('landing.scan.eyebrow') }}</p>
-              <h2>{{ t('landing.scan.title1') }} {{ t('landing.scan.title2') }}</h2>
+        <!-- BANDA ESPRESSO: servicio de escaneo para propietarios. -->
+        <section id="escaneo" class="band">
+          <div class="wrap band__in">
+            <div class="band__txt" #rv data-reveal>
+              <span class="eyebrow">{{ t('landing.scan.eyebrow') }}</span>
+              <h2>{{ t('landing.scan.title1') }} <em>{{ t('landing.scan.title2') }}</em></h2>
               <p class="lead">{{ t('landing.scan.lead') }}</p>
-              <a routerLink="/auth" class="btn btn--primary">{{ t('landing.scan.cta') }}</a>
+              <a routerLink="/auth" class="btn btn--bronze btn--lg">{{ t('landing.scan.cta') }}</a>
             </div>
 
-            <figure class="plan-card" aria-hidden="true">
-              <figcaption class="plan-card__bar">
-                <span class="mono-label plan-card__name">{{ t('landing.scan.plan.k') }}</span>
-                <span class="plan-card__chip">{{ t('landing.badge') }}</span>
-              </figcaption>
-              <div class="plan-card__stage">
-                <svg viewBox="0 0 360 264" fill="none" class="plan">
-                  <rect class="wall" x="20" y="24" width="320" height="196"/>
-                  <line class="wall" x1="196" y1="24" x2="196" y2="140"/>
-                  <line class="wall" x1="196" y1="140" x2="340" y2="140"/>
-                  <line class="wall" x1="20" y1="140" x2="120" y2="140"/>
-                  <line class="wall" x1="120" y1="140" x2="120" y2="220"/>
-                  <line class="wall" x1="196" y1="176" x2="196" y2="220"/>
-                  <path class="door" d="M196 176 A30 30 0 0 1 226 206"/>
-                  <text class="rlbl" x="100" y="88">{{ t('landing.plan.salon') }}</text>
-                  <text class="rlbl" x="264" y="88">{{ t('landing.plan.cuisine') }}</text>
-                  <text class="rlbl" x="66" y="188">{{ t('landing.plan.chambre') }}</text>
-                  <text class="rlbl" x="268" y="188">{{ t('landing.plan.bureau') }}</text>
-                  <line class="tick" x1="20" y1="240" x2="340" y2="240"/>
-                  <line class="tick" x1="20" y1="235" x2="20" y2="245"/>
-                  <line class="tick" x1="340" y1="235" x2="340" y2="245"/>
-                </svg>
+            <figure class="plan" #rv data-reveal style="--d:80ms" aria-hidden="true">
+              <div class="plan__bar">
+                <span class="eyebrow">{{ t('landing.scan.plan.k') }}</span>
+                <span class="plan__chip">{{ t('landing.badge') }}</span>
               </div>
-              <div class="plan-card__read">
-                <span class="mono-label">{{ t('landing.scan.dims.k') }}</span>
-                <span class="plan-card__val">{{ t('landing.plan.width') }}</span>
+              <svg viewBox="0 0 360 264" class="plan__svg">
+                <path pathLength="1" class="w" d="M20 24h320v196H20z"/>
+                <path pathLength="1" class="w" d="M196 24v116h144M20 140h100v80M196 176v44"/>
+                <path pathLength="1" class="door" d="M196 176a30 30 0 0 1 30 30"/>
+                <text x="100" y="88">{{ t('landing.plan.salon') }}</text>
+                <text x="264" y="88">{{ t('landing.plan.cuisine') }}</text>
+                <text x="66" y="188">{{ t('landing.plan.chambre') }}</text>
+                <text x="268" y="188">{{ t('landing.plan.bureau') }}</text>
+                <path pathLength="1" class="tk" d="M20 242h320M20 236v12M340 236v12"/>
+              </svg>
+              <div class="plan__read">
+                <span class="eyebrow">{{ t('landing.scan.dims.k') }}</span>
+                <span class="tnum">{{ t('landing.plan.width') }}</span>
               </div>
             </figure>
           </div>
 
-          <ul class="specs">
-            <li>
-              <span class="specs__k">{{ t('landing.scan.tour.k') }}</span>
-              <span class="specs__v">{{ t('landing.scan.tour.v') }}</span>
-            </li>
-            <li>
-              <span class="specs__k">{{ t('landing.scan.plan.k') }}</span>
-              <span class="specs__v">{{ t('landing.scan.plan.v') }}</span>
-            </li>
-            <li>
-              <span class="specs__k">{{ t('landing.scan.dims.k') }}</span>
-              <span class="specs__v">{{ t('landing.scan.dims.v') }}</span>
-            </li>
+          <ul class="wrap specs">
+            @for (k of specs; track k; let i = $index) {
+              <li #rv data-reveal [style.--d]="(i * 60) + 'ms'">
+                <b>{{ t('landing.scan.' + k + '.k') }}</b>
+                <span>{{ t('landing.scan.' + k + '.v') }}</span>
+              </li>
+            }
           </ul>
         </section>
 
-        <!-- Testimonios -->
-        <section class="quotes">
-          <div class="section-head">
-            <p class="mono-label">Québec</p>
+        <!-- TESTIMONIOS -->
+        <section class="wrap sec">
+          <header class="sec__h" #rv data-reveal>
+            <span class="eyebrow">Québec</span>
             <h2>{{ t('landing.quotes.title') }}</h2>
-          </div>
-          <div class="quotes__grid">
-            @for (q of quotes; track q) {
-              <figure class="quote">
-                <blockquote>{{ t('landing.quotes.' + q + '.text') }}</blockquote>
+          </header>
+          <div class="quotes">
+            @for (q of quotes; track q; let i = $index) {
+              <figure class="card quote" #rv data-reveal [style.--d]="(i * 70) + 'ms'">
+                <blockquote>“{{ t('landing.quotes.' + q + '.text') }}”</blockquote>
                 <figcaption>
-                  {{ t('landing.quotes.' + q + '.name') }}
+                  <b>{{ t('landing.quotes.' + q + '.name') }}</b>
                   <span>{{ t('landing.quotes.' + q + '.place') }}</span>
                 </figcaption>
               </figure>
@@ -241,235 +241,274 @@ import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.com
         </section>
       </main>
 
-      <footer class="foot">
-        <h2 class="foot__line">{{ t('landing.cta.title') }}</h2>
-        <a routerLink="/auth" class="btn btn--primary">{{ t('landing.cta.button') }}</a>
+      <footer class="wrap foot">
+        <div class="foot__cta" #rv data-reveal>
+          <span class="eyebrow">{{ t('landing.hero.eyebrow') }}</span>
+          <h2>{{ t('landing.cta.title') }}</h2>
+          <p class="lead">{{ t('landing.motto') }}</p>
+          <a routerLink="/auth" class="btn btn--pri btn--lg">{{ t('landing.cta.button') }}</a>
+        </div>
         <div class="foot__meta">
-          <span class="mark">Rentaree<span class="mark__tick" aria-hidden="true"></span></span>
-          <span class="foot__note">{{ t('landing.footer.note') }}</span>
+          <app-brand link="/" />
+          <span class="muted">{{ t('landing.footer.note') }}</span>
         </div>
       </footer>
-    </div>
+    </ng-container>
   `,
   styles: [`
-    .lp { color: var(--ink); }
-    section { scroll-margin-top: 80px; }
-    .nav__inner, .hero, .includes, .steps, .scan__inner, .specs, .quotes, .foot {
-      max-width: var(--page-max); margin-inline: auto;
-    }
-    .hero, .includes, .steps, .scan__inner, .quotes { padding: var(--space-3xl) var(--page-gutter); }
+    :host { display: block; }
+    section { scroll-margin-top: 84px; }
+    .sentinel { position: absolute; top: 0; height: 1px; width: 1px; }
 
     /* — Nav — */
     .nav {
-      position: sticky; top: 0; z-index: var(--z-sticky);
-      background: transparent; border-bottom: 1px solid transparent;
-      transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+      position: sticky; top: 0; z-index: var(--z-top);
+      padding-top: env(safe-area-inset-top, 0px);
+      border-bottom: 1px solid transparent;
+      transition: background-color var(--dur) ease, border-color var(--dur) ease;
     }
     .nav.is-scrolled {
-      background: color-mix(in srgb, var(--paper) 82%, transparent);
-      backdrop-filter: blur(14px) saturate(150%); border-bottom-color: var(--line);
+      background: color-mix(in srgb, var(--cream) 94%, transparent);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      border-bottom-color: var(--line);
     }
-    .nav__inner {
-      display: grid; grid-template-columns: auto 1fr auto; align-items: center;
-      gap: var(--space-md); min-height: 64px; padding-inline: var(--page-gutter);
+    .nav__in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 64px; }
+    .nav__end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .nav__links {
+      order: 3; width: 100%; display: flex; gap: 22px;
+      overflow-x: auto; scrollbar-width: none; padding-bottom: 6px;
     }
-    /* Una fila con desplazamiento horizontal en lugar de ocultarse en móvil:
-       antes, por debajo de 900px los enlaces de sección desaparecían sin
-       sustituto y no había forma de llegar a "escaneo 3D" salvo scroll a ciegas. */
-    .nav__center {
-      justify-self: center; display: flex; gap: var(--space-lg);
-      min-width: 0; overflow-x: auto; scrollbar-width: none;
+    .nav__links::-webkit-scrollbar { display: none; }
+    .nav__links a {
+      flex: none; display: inline-flex; align-items: center; min-height: var(--touch);
+      font-weight: 600; font-size: 13px; color: var(--ink2); text-decoration: none;
     }
-    .nav__center::-webkit-scrollbar { display: none; }
-    .nav__link {
-      position: relative; flex: none;
-      display: inline-flex; align-items: center; min-height: 36px;
-      color: var(--ink-2); font-size: var(--text-sm); font-weight: 500; white-space: nowrap;
-      border-bottom: 1px solid transparent;
-      transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-    }
-    .nav__link::after {
-      content: ''; position: absolute; inset: 50% 0 auto 0;
-      height: var(--touch); transform: translateY(-50%);
-    }
-    .nav__link:hover { color: var(--ink); border-bottom-color: var(--accent); }
-    .nav__right { justify-self: end; display: flex; align-items: center; gap: var(--space-md); }
+
+    /* — Tipografía de la página — */
+    .display { font-size: var(--fs-display); font-weight: 500; line-height: 1.02; letter-spacing: -0.012em; }
+    .lead { color: var(--ink2); font-size: calc(var(--fs-base) + 2px); line-height: 1.6; max-width: 54ch; }
+    h2 { font-size: clamp(32px, 4.6vw, 48px); font-weight: 500; letter-spacing: -0.008em; }
+    h2 em { font-style: italic; color: var(--bronze); font-weight: 500; }
 
     /* — Hero — */
-    .hero { display: grid; grid-template-columns: 1fr 1.1fr; gap: var(--space-2xl); align-items: center; }
-    .hero__eyebrow, .scan__eyebrow { color: var(--accent); margin: 0 0 var(--space-md); }
-    .hero h1 { font-size: var(--text-display); max-width: 15ch; }
-    .lead {
-      color: var(--ink-2); font-size: var(--text-lg); line-height: 1.55; max-width: 52ch;
-      margin: var(--space-lg) 0 var(--space-xl);
-    }
-    .hero__cta { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+    .hero { display: grid; gap: 40px; padding-block: 28px 64px; }
+    .hero__txt { display: flex; flex-direction: column; gap: 20px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+    .proof { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+    .proof li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--ink2); }
+    .proof .i { color: var(--slate); }
 
-    /* Marcadores de confianza: afirmaciones verificables, sin cifras inventadas. */
-    .proof {
-      list-style: none; margin: var(--space-xl) 0 0; padding: 0;
-      display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg);
+    .shot { display: flex; flex-direction: column; gap: 14px; }
+    .shot__frame {
+      position: relative; border-radius: var(--r-lg); overflow: hidden;
+      background: var(--espresso); box-shadow: var(--shadow-lg); border: 1px solid var(--line2);
     }
-    .proof li {
-      display: flex; align-items: center; gap: var(--space-sm);
-      font-size: var(--text-sm); color: var(--ink-3);
-    }
-    .proof svg { width: 16px; height: 16px; flex: none; color: var(--trust); }
+    .shot video { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+    .shot figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: var(--fs-xs); color: var(--ink3); }
 
-    /* — Demostración del escaneo (la prueba, en el hero) — */
-    .demo { margin: 0; }
-    .demo__video {
-      width: 100%; height: auto; display: block;
-      background: var(--graphite);
-      border: 1px solid var(--line-2); border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-lift);
+    /* Cotas flotantes sobre el escaneo: la medida real, a la vista. */
+    .cota {
+      position: absolute; display: inline-flex; align-items: baseline; gap: 6px;
+      padding: 6px 11px; border-radius: var(--pill);
+      background: var(--scrim); color: var(--ink2); font-size: 11.5px; font-weight: 600;
+      box-shadow: var(--shadow); pointer-events: none;
     }
-    .demo__cap {
-      display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap;
-      margin-top: var(--space-md); font-size: var(--text-sm); color: var(--ink-3);
-    }
+    .cota b { font-family: var(--serif); font-size: 16px; font-weight: 600; color: var(--slate-ink); }
+    .cota--a { top: 14px; left: 14px; }
+    .cota--b { top: 14px; right: 14px; }
 
-    /* — Qué incluye cada anuncio — */
-    .section-head { display: flex; flex-direction: column; margin-bottom: var(--space-xl); }
-    .section-head .mono-label { margin: 0 0 var(--space-sm); }
-    .section-head h2 { font-size: var(--text-3xl); }
-    .section-head .lead { margin-bottom: 0; }
+    /* — Secciones — */
+    .sec { padding-block: 56px; }
+    .sec__h { display: flex; flex-direction: column; gap: 14px; margin-bottom: 32px; max-width: 720px; }
 
-    .includes__grid, .steps__grid, .quotes__grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg);
+    .bento { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+    .cell {
+      position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px;
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+      box-shadow: var(--shadow); overflow: hidden;
     }
-    .includes__grid { list-style: none; margin: 0; padding: 0; }
-    .feat {
-      background: var(--surface); border: 1px solid var(--line);
-      border-radius: var(--radius-lg); padding: var(--space-lg);
-    }
-    .feat__ico {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 44px; height: 44px; border-radius: var(--radius);
-      background: var(--surface-2); color: var(--ink-2); margin-bottom: var(--space-md);
-    }
-    .feat__ico svg { width: 22px; height: 22px; }
-    /* El azul de confianza solo en las dos tarjetas que son el diferenciador. */
-    .feat--trust { border-color: color-mix(in srgb, var(--trust) 35%, var(--line)); }
-    .feat--trust .feat__ico { background: var(--trust-050); color: var(--trust); }
-    .feat h3 { font-size: var(--text-xl); margin: 0 0 var(--space-sm); }
-    .feat p { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
+    .cell .trust { align-self: flex-start; }
+    .cell h3 { font-size: 26px; font-weight: 600; }
+    .cell p { color: var(--ink2); font-size: var(--fs-sm); max-width: 44ch; }
+    .cell--tour { background: linear-gradient(180deg, var(--card), var(--slate-soft)); }
+    .iso { width: min(260px, 70%); margin-top: auto; align-self: flex-end; fill: none; stroke: var(--slate); stroke-width: 1.2; stroke-linejoin: round; }
+    .big { width: 30px; height: 30px; color: var(--bronze); }
 
-    /* — Cómo funciona — */
-    .steps__grid { list-style: none; margin: 0 0 var(--space-2xl); padding: 0; gap: var(--space-xl); }
-    .step { border-top: 2px solid var(--line-2); padding-top: var(--space-md); }
-    .step__n { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--accent); }
-    .step h3 { font-size: var(--text-xl); margin: var(--space-md) 0 6px; }
-    .step p { color: var(--ink-2); margin: 0; }
-    .types__title { margin: 0 0 var(--space-md); }
-    .types { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+    .rooms { margin: 6px 0 0; display: flex; flex-direction: column; }
+    .rooms div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .rooms dt { font-weight: 600; }
+    .rooms dd { margin: 0; color: var(--ink3); font-size: var(--fs-sm); }
+    .rooms dd b { margin-left: 10px; color: var(--slate-ink); font-family: var(--serif); font-size: 18px; }
+    .rooms__tot { border-bottom: 0 !important; border-top: 1.5px solid var(--slate); margin-top: -1px; }
+    .rooms__tot dt { color: var(--slate-ink); }
+    .rooms__tot dd b { font-size: 22px; }
 
-    /* — Banda oscura (escaneo) — */
-    .scan { background: var(--graphite); color: var(--on-graphite); }
-    .scan__inner {
-      display: grid; grid-template-columns: 1.05fr 0.95fr;
-      gap: var(--space-2xl); align-items: center; padding-bottom: var(--space-xl);
-    }
-    .scan h2 { color: var(--on-graphite); font-size: var(--text-3xl); max-width: 16ch; }
-    .scan .lead { color: var(--on-graphite-2); max-width: 44ch; }
-    .scan__eyebrow { color: var(--accent); }
+    /* — Pasos — */
+    .steps { list-style: none; margin: 0 0 40px; padding: 0; display: grid; gap: 28px; }
+    .steps li { border-top: 1px solid var(--line2); padding-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .steps__n { font-family: var(--serif); font-style: italic; font-size: 44px; line-height: 1; color: var(--bronze); }
+    .steps h3 { font-size: 25px; }
+    .steps p { color: var(--ink2); }
+    .types { display: flex; flex-direction: column; gap: 12px; }
+    .types ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 
-    .plan-card {
-      margin: 0; background: var(--graphite-2); color: var(--on-graphite);
-      border: 1px solid var(--graphite-line); border-radius: var(--radius-lg);
-      overflow: hidden; box-shadow: var(--shadow-lift);
-    }
-    .plan-card__bar, .plan-card__read {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 16px;
-    }
-    .plan-card__bar { border-bottom: 1px solid var(--graphite-line); }
-    .plan-card__read { border-top: 1px solid var(--graphite-line); }
-    .plan-card__name { color: var(--on-graphite-2); }
-    .plan-card__chip {
-      font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .06em;
-      text-transform: uppercase; color: var(--accent-ink); background: var(--accent);
-      padding: 3px 9px; border-radius: var(--radius-pill);
-    }
-    .plan-card__stage { padding: var(--space-lg) var(--space-xl); color: var(--on-graphite-2); }
-    .plan { width: 100%; height: auto; display: block; }
-    .plan .wall { stroke: var(--on-graphite); stroke-width: 1.5; }
-    .plan .door { stroke: var(--accent); stroke-width: 1.5; }
-    .plan .tick { stroke: var(--on-graphite-2); stroke-width: 1; }
-    .plan .rlbl { font-family: var(--font-mono); font-size: 11px; fill: var(--on-graphite-2); text-anchor: middle; }
-    .plan-card__val { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--on-graphite); }
+    /* — Banda espresso — */
+    .band { background: var(--espresso); color: var(--cream); padding-block: 64px 48px; }
+    .band__in { display: grid; gap: 40px; align-items: center; }
+    .band__txt { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+    .band h2 { color: var(--cream); }
+    .band h2 em { color: var(--bronze-l); }
+    .band .eyebrow { color: var(--bronze-l); }
+    .band .lead { color: rgb(251 248 242 / 0.74); }
 
-    .specs {
-      list-style: none; margin: 0; padding: 0 var(--page-gutter) var(--space-3xl);
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg);
-    }
-    .specs li { border-top: 1px solid var(--graphite-line); padding-top: var(--space-md); }
-    .specs__k { display: block; font-weight: 600; color: var(--on-graphite); }
-    .specs__v { display: block; margin-top: 4px; color: var(--on-graphite-2); font-size: var(--text-sm); }
+    .plan { margin: 0; border: 1px solid rgb(251 248 242 / 0.14); border-radius: var(--r-lg); background: rgb(251 248 242 / 0.04); overflow: hidden; }
+    .plan__bar, .plan__read { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; }
+    .plan__bar { border-bottom: 1px solid rgb(251 248 242 / 0.12); }
+    .plan__read { border-top: 1px solid rgb(251 248 242 / 0.12); }
+    .plan__read .tnum { font-family: var(--serif); font-size: 22px; }
+    .plan__chip { padding: 3px 10px; border-radius: var(--pill); background: var(--slate); color: #fff; font-size: 11px; font-weight: 700; }
+    .plan__svg { width: 100%; padding: 18px 22px; fill: none; stroke-linecap: round; }
+    .plan__svg .w { stroke: var(--cream); stroke-width: 1.5; }
+    .plan__svg .door { stroke: var(--bronze-l); stroke-width: 1.5; }
+    .plan__svg .tk { stroke: var(--bronze-l); stroke-width: 1; }
+    .plan__svg text { fill: rgb(251 248 242 / 0.7); stroke: none; font: 600 12px var(--font); text-anchor: middle; }
+
+    .specs { list-style: none; margin: 0 auto; padding-top: 40px; display: grid; gap: 18px; }
+    .specs li { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid rgb(251 248 242 / 0.14); }
+    .specs b { font-family: var(--serif); font-size: 21px; font-weight: 600; }
+    .specs span { color: rgb(251 248 242 / 0.7); font-size: var(--fs-sm); }
 
     /* — Testimonios — */
-    .quote {
-      margin: 0; padding: var(--space-lg); background: var(--surface);
-      border: 1px solid var(--line); border-radius: var(--radius-lg);
-      transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-    }
-    .quote:hover { border-color: var(--line-2); box-shadow: var(--shadow); }
-    .quote blockquote { margin: 0 0 var(--space-md); font-size: var(--text-lg); line-height: 1.5; color: var(--ink); }
-    .quote figcaption {
-      font-size: var(--text-sm); font-weight: 600; color: var(--ink);
-      display: flex; flex-direction: column; gap: 2px;
-    }
-    .quote figcaption span {
-      font-weight: 400; color: var(--ink-3);
-      font-family: var(--font-mono); font-size: var(--text-xs);
-    }
+    .quotes { display: grid; gap: 14px; }
+    .quote { margin: 0; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+    .quote blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-size: 22px; line-height: 1.3; }
+    .quote figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
+    .quote figcaption span { font-size: var(--fs-xs); color: var(--ink3); }
 
     /* — Cierre — */
-    .foot { padding: var(--space-3xl) var(--page-gutter) var(--space-2xl); }
-    .foot__line { font-size: var(--text-display-s); line-height: 1.05; max-width: 20ch; margin: 0 0 var(--space-xl); }
-    .foot__meta {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: var(--space-md);
-      margin-top: var(--space-2xl); padding-top: var(--space-lg); border-top: 1px solid var(--line);
-    }
-    .foot__note { color: var(--ink-3); font-size: var(--text-sm); }
+    .foot { padding-block: 64px calc(28px + env(safe-area-inset-bottom, 0px)); }
+    .foot__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding-bottom: 48px; }
+    .foot__cta h2 { font-size: clamp(34px, 5.4vw, 60px); max-width: 18ch; }
+    .foot__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); font-size: var(--fs-xs); }
 
-    /* — Responsive — */
-    @media (max-width: 1000px) {
-      .includes__grid, .steps__grid, .quotes__grid, .specs { grid-template-columns: 1fr 1fr; }
+    /* — Pantallas medianas y grandes (móvil primero) — */
+    @media (min-width: 760px) {
+      .nav__links { order: 0; width: auto; padding: 0; margin-inline: auto; }
+      .nav__end { margin-left: 0; }
+      .bento { grid-template-columns: repeat(6, 1fr); }
+      .cell--tour { grid-column: span 4; grid-row: span 2; min-height: 360px; }
+      .cell--dims { grid-column: span 2; grid-row: span 2; }
+      .cell--photo { grid-column: span 6; flex-direction: row; align-items: center; gap: 18px; }
+      .cell--photo h3 { font-size: 22px; }
+      .steps, .specs, .quotes { grid-template-columns: repeat(3, 1fr); }
     }
-    @media (max-width: 820px) {
-      /* El vídeo baja del hero: en móvil la propuesta de valor debe leerse
-         primero. (El plano decorativo hacía justo lo contrario con order:-1.) */
-      .hero, .scan__inner { grid-template-columns: 1fr; gap: var(--space-xl); }
-      .hero h1 { max-width: none; }
-      .plan-card { max-width: 460px; }
-      .includes__grid, .steps__grid, .quotes__grid, .specs { grid-template-columns: 1fr; }
-      .nav__inner { grid-template-columns: auto auto; row-gap: var(--space-sm); padding-block: var(--space-sm); }
-      .nav__center { grid-column: 1 / -1; justify-self: start; }
+    @media (min-width: 1040px) {
+      .hero { grid-template-columns: 1fr 1.12fr; align-items: center; gap: 64px; padding-block: 56px 96px; }
+      .band__in { grid-template-columns: 1.05fr 0.95fr; gap: 64px; }
+      .sec { padding-block: 88px; }
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .nav__links a:hover { color: var(--ink); }
+      .cell, .quote { transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+      .cell:hover, .quote:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+    }
+
+    /* — Movimiento — */
+    @media (prefers-reduced-motion: no-preference) {
+      /* Entrada del hero: escalonado no uniforme (0, 60, 110, 150, 180 ms). */
+      .in { animation: rise 560ms var(--ease-out) both; animation-delay: calc(var(--i) * 60ms - var(--i) * var(--i) * 5ms); }
+      .shot__frame { animation: reveal 760ms var(--ease-out) 120ms both; }
+      .cota { animation: rise 420ms var(--ease-out) both; }
+      .cota--a { animation-delay: 620ms; }
+      .cota--b { animation-delay: 700ms; }
+
+      /* Revelado al entrar en pantalla (la clase la pone el componente). */
+      :host(.reveal-ready) [data-reveal] {
+        opacity: 0; transform: translateY(14px);
+        transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out);
+        transition-delay: var(--d, 0ms);
+      }
+      :host(.reveal-ready) [data-reveal].is-in { opacity: 1; transform: none; }
+
+      /* El plano se dibuja una vez: es explicativo, puede durar más. */
+      :host(.reveal-ready) .plan path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1400ms var(--ease-in-out) 200ms; }
+      :host(.reveal-ready) .plan.is-in path { stroke-dashoffset: 0; }
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+    @keyframes reveal {
+      from { opacity: 0; clip-path: inset(6% 6% 6% 6% round 20px); transform: scale(0.98); }
+      to { opacity: 1; clip-path: inset(0 round 20px); transform: none; }
     }
   `],
 })
-export class LandingComponent {
-  /** Tipos que se muestran como etiquetas (comparten claves con property.types). */
+export class LandingComponent implements OnDestroy {
   readonly types = ['cuarto', 'casa', 'apartamento', 'edificio', 'comercial', 'condominio'];
   readonly quotes = ['one', 'two', 'three'];
+  readonly pasos = ['one', 'two', 'three'];
+  readonly specs = ['tour', 'plan', 'dims'];
+  readonly salas = SALAS;
+  readonly total = computed(() => SALAS.reduce((s, r) => s + r.w * r.l, 0));
 
-  /** Frost del nav al hacer scroll. */
+  /** Frost del nav: se activa cuando el centinela de arriba sale de pantalla. */
   readonly scrolled = signal(false);
+  readonly revealReady = signal(false);
 
   /**
    * Un vídeo en bucle automático es movimiento no solicitado: si el sistema
    * pide reducirlo, se sirve pausado y con controles (WCAG 2.3.3 / 2.2.2).
-   * El CSS no puede quitar `autoplay`, por eso se decide aquí.
    */
   readonly reduceMotion = signal(
     typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
 
-  @HostListener('window:scroll')
-  onScroll(): void {
-    this.scrolled.set(window.scrollY > 24);
+  private readonly top = viewChild<ElementRef<HTMLElement>>('top');
+  private readonly reveals = viewChildren('rv', { read: ElementRef });
+  private readonly io =
+    typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (e.isIntersecting) {
+                e.target.classList.add('is-in');
+                this.io?.unobserve(e.target);
+              }
+            }
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+        )
+      : null;
+  private navIo?: IntersectionObserver;
+
+  constructor() {
+    // Los elementos aparecen cuando Transloco termina de cargar: se leen con
+    // consultas de señal dentro de un effect (corre tras el render).
+    effect(() => {
+      const els = this.reveals();
+      if (!this.io || !els.length) return;
+      for (const el of els) this.io.observe(el.nativeElement as Element);
+      this.revealReady.set(true);
+    }, { allowSignalWrites: true });
+
+    effect(() => {
+      const el = this.top()?.nativeElement;
+      if (!el || this.navIo || typeof IntersectionObserver === 'undefined') return;
+      this.navIo = new IntersectionObserver(([e]) => this.scrolled.set(!e.isIntersecting));
+      this.navIo.observe(el);
+    });
+  }
+
+  /** "4,20 × 5,10 m" en el idioma activo. */
+  dim(w: number, l: number): string {
+    return `${formatNumber(w)} × ${formatNumber(l)} m`;
+  }
+
+  m2(v: number): string {
+    return `${formatNumber(v, 1)} m²`;
+  }
+
+  ngOnDestroy(): void {
+    this.io?.disconnect();
+    this.navIo?.disconnect();
   }
 }

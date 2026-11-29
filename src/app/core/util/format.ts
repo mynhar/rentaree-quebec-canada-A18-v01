@@ -26,6 +26,15 @@ export function formatCAD(value: number | null | undefined): string {
   }).format(value);
 }
 
+/** Número con decimales fijos en el idioma activo: 4.2 -> "4,20" (fr) / "4.20" (en). */
+export function formatNumber(value: number | null | undefined, digits = 2): string {
+  if (value == null || Number.isNaN(value)) return '—';
+  return new Intl.NumberFormat(activeLocale(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
+
 /** Fecha ISO -> fecha larga en el idioma activo (14 juillet 2026). */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -40,6 +49,24 @@ export function formatDateTime(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat(activeLocale(), { dateStyle: 'long', timeStyle: 'short' }).format(d);
+}
+
+/**
+ * Fecha ISO -> piezas cortas para una ficha de calendario en el idioma activo:
+ * { day: '14', month: 'juil.', time: '10:00' }. null si no hay fecha válida.
+ */
+export function formatDateParts(
+  iso: string | null | undefined,
+): { day: string; month: string; time: string } | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const loc = activeLocale();
+  return {
+    day: new Intl.DateTimeFormat(loc, { day: 'numeric' }).format(d),
+    month: new Intl.DateTimeFormat(loc, { month: 'short' }).format(d),
+    time: new Intl.DateTimeFormat(loc, { timeStyle: 'short' }).format(d),
+  };
 }
 
 /** Combina unidad + calle + ciudad: "5-123 Main St, Montréal". */

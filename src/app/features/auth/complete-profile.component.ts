@@ -7,29 +7,35 @@ import {
   Validators,
 } from '@angular/forms';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../../core/auth/auth.service';
+import { BrandComponent } from '../../core/layout/brand.component';
 
 // Se muestra tras el primer login con Google (que no entrega teléfono).
 @Component({
   selector: 'app-complete-profile',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslocoDirective],
+  imports: [
+    ReactiveFormsModule, TranslocoDirective,
+    MatButtonModule, MatFormFieldModule, MatInputModule, BrandComponent,
+  ],
   template: `
-    <main class="wrap" *transloco="let t">
-      <div class="card">
+    <main id="main" class="page" *transloco="let t">
+      <app-brand link="/" />
+      <div class="card box">
+        <span class="eyebrow">{{ t('landing.hero.eyebrow') }}</span>
         <h1>{{ t('profile.complete.title') }}</h1>
         <p class="lead">{{ t('profile.complete.lead') }}</p>
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <div class="field">
-            <label for="phone">{{ t('profile.complete.phone') }}</label>
-            <input id="phone" class="input" type="tel" autocomplete="tel"
-              placeholder="(514) 555-0142" formControlName="phone"
-              [class.is-invalid]="invalid" />
-            @if (invalid) {
-              <small class="hint">{{ t('profile.complete.hint') }}</small>
-            }
-          </div>
-          <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+          <mat-form-field>
+            <mat-label>{{ t('profile.complete.phone') }}</mat-label>
+            <input matInput type="tel" inputmode="tel" autocomplete="tel"
+              placeholder="(514) 555-0142" formControlName="phone" />
+            <mat-error>{{ t('profile.complete.hint') }}</mat-error>
+          </mat-form-field>
+          <button mat-flat-button type="submit" class="submit" [disabled]="busy()">
             {{ busy() ? t('common.saving') : t('profile.complete.submit') }}
           </button>
         </form>
@@ -37,17 +43,14 @@ import { AuthService } from '../../core/auth/auth.service';
     </main>
   `,
   styles: [`
-    .wrap { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: var(--space-lg); }
-    .card {
-      width: 100%; max-width: 400px;
-      background: var(--surface); border: 1px solid var(--line);
-      border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: var(--space-xl);
+    .page {
+      min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      padding: calc(24px + env(safe-area-inset-top, 0px)) var(--gutter) calc(24px + env(safe-area-inset-bottom, 0px));
     }
-    h1 { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
-    .lead { color: var(--ink-2); font-size: var(--text-sm); margin: 0 0 var(--space-lg); line-height: 1.55; }
-    .field { margin-bottom: var(--space-md); }
-    .field label { display: block; margin-bottom: 6px; font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); }
-    .hint { display: block; margin-top: 5px; font-size: var(--text-xs); color: var(--danger); }
+    .box { width: 100%; max-width: 440px; padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 12px; }
+    h1 { font-size: 30px; font-weight: 600; }
+    .lead { color: var(--ink2); font-size: var(--fs-sm); line-height: 1.55; margin-bottom: 8px; }
+    .submit { width: 100%; height: 48px; margin-top: 8px; }
   `],
 })
 export class CompleteProfileComponent {
@@ -63,11 +66,6 @@ export class CompleteProfileComponent {
 
   constructor() {
     void this.guard();
-  }
-
-  get invalid(): boolean {
-    const c = this.form.get('phone');
-    return !!c && c.invalid && (c.touched || c.dirty);
   }
 
   /** Si ya tiene teléfono, no hay nada que completar: sigue a la app. */

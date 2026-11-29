@@ -13,7 +13,7 @@ extracted from the scan itself. A 3D scanning service is also offered to propert
 - `npm start` / `ng serve` — dev server at `http://localhost:4200` (development config, no optimization, source maps).
 - `npm run build` / `ng build` — production build to `dist/rentaree-quebec-canada-a18-v01` (production is the default configuration).
 - `npm run watch` — incremental development build with `--watch`.
-- `npm test` / `ng test` — unit tests via Karma + Jasmine in Chrome. Run a single spec with a fdescribe/fit focus or `ng test --include='**/name.spec.ts'`. Note: no `.spec.ts` files exist yet.
+- `npm test` / `ng test` — unit tests via Karma + Jasmine in Chrome. Run a single spec with a fdescribe/fit focus or `ng test --include='**/name.spec.ts'`. Karma watches by default; from an agent shell use `ng test --watch=false --browsers=ChromeHeadless` so it exits. Note: no `.spec.ts` files exist yet.
 - Scaffolding: `ng generate component features/<area>/<name>` (project prefix is `app`).
 
 **After any change, run `ng build` and fix the errors before considering the task done.** There is no linter
@@ -24,21 +24,25 @@ configured, so the compiler is the only automated check; the production build al
 
 Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. There is no custom backend — the browser talks to Supabase directly via `@supabase/supabase-js`.
 
-**Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: router with `withComponentInputBinding()`, `provideHttpClient`, zoneless-ish `eventCoalescing`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
+**Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
-**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`.
+There is no app shell: the authenticated nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each post-login screen imports and places itself** (role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new authenticated screen must add `AppHeaderComponent` to its `imports`.
+
+**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`.
 
 **`core/` = cross-cutting singletons, `features/` = routed screens.**
 - [core/supabase/supabase.service.ts](src/app/core/supabase/supabase.service.ts) — single `SupabaseClient` (PKCE flow, `detectSessionInUrl` for OAuth redirects). Everything else reaches Supabase through `inject(SupabaseService).client`.
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
 - [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth`) and `roleGuard(allowed[])` factory (session + role check → `/quebec-city`). Both `await auth.whenReady()` first.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
-- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below).
+- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`.
+- **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
-**Features:** `landing/`, `auth/`, `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail`), `scanning/` (scanner panel), `admin/` (roles + scanner assignment).
+**Features:** `landing/`, `auth/`, `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model), `scanning/` (scanner panel), `admin/` (roles, scanner assignment, `schedule-dialog`).
 
 **Map and geocoding are deliberately key-free**, and each choice carries a constraint:
-- [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) uses **maplibre-gl** with the free OpenFreeMap `positron` style. It is the one imperative corner of the app: markers are held in a `Map` and re-rendered by `effect()`s watching the `properties`/`selectedId` inputs, so it must tear itself down in `ngOnDestroy`. It sets `ViewEncapsulation.None` in order to style MapLibre's own DOM, and `maplibre-gl.css` is loaded globally from `angular.json` (build target only, not test).
+- [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) uses **maplibre-gl** with the free OpenFreeMap `liberty` style. Pins are `<button>`s with an `aria-label` (price · address); their visuals sit on an inner span, because scaling the marker element itself would break MapLibre's positioning. It is the one imperative corner of the app: markers are held in a `Map` and re-rendered by `effect()`s watching the `properties`/`selectedId` inputs, so it must tear itself down in `ngOnDestroy`. It sets `ViewEncapsulation.None` in order to style MapLibre's own DOM.
+- **`maplibre-gl.css` (70 kB) is loaded only where a map is shown.** `angular.json` emits it as a non-injected style bundle (`"bundleName": "maplibre", "inject": false`, build target only), served unhashed at `/maplibre.css`. The map component inserts a `<link>` for it once, before creating the first map, and places it *ahead* of every other stylesheet so its own overrides keep winning. Code that needs MapLibre's CSS must go through that component.
 - [geocoding.service.ts](src/app/core/util/geocoding.service.ts) uses **Nominatim**, which permits at most 1 request/second. That is why the property form only geocodes on an explicit "buscar coordenadas" button press, never on keystroke. Preserve that, or swap the provider.
 - Properties with null `latitude`/`longitude` simply have no pin; `DEFAULT_MAP_CENTER` (Montréal) is the fallback center.
 
@@ -51,99 +55,170 @@ Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. T
   even if someone calls the Supabase API directly. The `role` column on `profiles` is protected by a
   trigger: only an admin can change it.
 - **3D walkthrough URLs are allowlisted** (Matterport, Kuula, Polycam) both when saving and when
-  rendering ([safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts)). Angular blocks external iframe
-  `[src]` by design — do not blanket-bypass it.
+  rendering. The two lists are separate and must change together: `TOUR_HOST` (regex) in
+  [scanner-dashboard.component.ts](src/app/features/scanning/scanner-dashboard.component.ts) validates on
+  save, `ALLOWED` in [safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts) gates the iframe. Angular blocks
+  external iframe `[src]` by design — do not blanket-bypass it.
 - Roles: **Cliente** (default on sign-up) → **Escáner** → **Administrador**.
 - Room dimensions come from the 3D scan and are entered by the Escáner; the total area is written back
   to `properties.area`. It is **derived, never typed in** — `ScanService.saveDimensions()` recomputes it
   as the sum of the rooms (in `m2`).
-- `saveDimensions()` and `saveTour()` are **delete-then-insert**: the incoming set replaces the stored one
+- `saveDimensions()` and `saveTours()` are **delete-then-insert**: the incoming set replaces the stored one
   rather than merging into it. Callers must always submit the complete set.
 - Assigning a scanner writes `properties.scanned_by` as well as `scan_requests.scanner_id` — that column
   is what grants the scanner edit rights through RLS, so the two must move together
   (`ScanService.assignScanner()`).
 - Because RLS is the authorization layer, the services intentionally issue **unscoped** queries
-  (`listRequests()` selects all of `scan_requests`, `search()` all of `properties`) and let the database
-  narrow the rows. Don't "fix" that by adding client-side owner filtering; it would be redundant and would
+  (`listRequests()` selects all of `scan_requests`; `search()` narrows `properties` only by what the user
+  chose — the "only mine" toggle, type, price, text — and otherwise by `status = 'disponible'`) and let the
+  database narrow the rows. Don't "fix" that by adding client-side owner filtering; it would be redundant and would
   mask a missing policy.
 
-## Visual system — "Teal Trust Marketplace"
+## Visual system — "Lin & Bronze"
 
-Tokens live in [src/styles.css](src/styles.css). **Always use them; never invent colors, fonts or
-spacing.** The file starts with a comment block explaining the intent — read it before changing tokens.
+Brief: `requerimiento/2026-11-28-GUI-UX.txt`. The palette, typography and type sizes are copied from the
+owner's reference project `/home/harold/proyectos/agencia-inmobiliaria`, by the owner's explicit choice: linen
+and cream neutrals, oak/walnut/bronze accents, Cormorant Garamond headings. That choice overrides the old
+"no cream + high-contrast serif" rule. Tokens live in [src/styles.scss](src/styles.scss), whose opening
+comment explains the intent; read it before changing tokens. **Always use the tokens; never invent
+colours, fonts or spacing.**
 
-**Two colour signals with non-overlapping jobs. Do not blur them:**
+**Do not use the `ui-ux-pro-max` or `hallmark` skills in this project.** Both were uninstalled from it on
+2026-11-28 at the owner's request. A `ui-ux-pro-max` plugin is still installed at user level, so its skills
+may still be offered; don't invoke them here. The project's own skills live in `.claude/skills/`:
+`angular-material-ui`, `emil-design-eng`, `animate`, `animation-performance`, `choreograph`,
+`review-animations`, `mobile-native`, `threejs`.
 
-- `--accent` (teal `#0F766E`) = **action**. Primary buttons, active states, links. Nothing else.
-- `--trust` (blue `#0369A1`) = **verified/measured**. Reserved **solely** for the differentiator: the 3D
-  tour badge and the measured-rooms line. If trust-blue starts appearing on ordinary UI it stops meaning
-  anything, and the one thing that separates Rentaree from Centris disappears into the noise.
+**Two layers, two toolkits:**
+- **Landing (public):** its own CSS on the tokens, with CSS grid and no Material. The `.btn` primitive
+  (`--pri`/`--bronze`/`--ghost`/`--lg`) exists only for the landing.
+- **Login and app (Cliente, Escáner, Administrador):** Angular Material 18. The M3 theme is in
+  [src/theme/_m3-theme.scss](src/theme/_m3-theme.scss), re-dressed with the tokens through `--mdc-*`/`--mat-*`
+  custom properties in `:root`.
+  - Restyle Material through those tokens, not through selectors. Material's CSS is injected lazily after
+    `styles.scss`, so a global rule of equal specificity loses. That is why table headers are styled via
+    `--mat-table-header-*`.
+  - Only the Material components in use are themed: there is one `mat.*-theme` include per component in
+    `styles.scss`. A newly used component needs its include added there, or it renders without colours.
 
-Neutrals are **warm stone** (`--paper #FAFAF9`, `--surface`, `--surface-2`, `--ink`/`--ink-2`/`--ink-3`,
-`--line`/`--line-2`/`--line-strong`). The background is deliberately near-white and **not tinted** —
-a coloured surface contaminates the property photos, which are the actual content.
+**Material stays out of the initial bundle.** Every Material route hangs off the lazy
+[material.routes.ts](src/app/material.routes.ts), together with its providers: the date adapter, the
+form-field defaults (`appearance: 'outline'`), the snackbar options and the effect that keeps the
+datepicker locale in sync with the language.
+- Importing a single Material token from `app.config.ts` or `app.routes.ts` drags about 95 kB into the
+  initial bundle.
+- Root-provided Material services (`MatSnackBar`, `MatDialog` and the CDK `Dialog`) are **re-provided in
+  that route**. Otherwise they are built from the root injector, and whatever they open cannot see the
+  route's providers. Passing `injector` or `viewContainerRef` to `dialog.open()` does not fix it: a dialog
+  with a datepicker then fails with "No provider found for DateAdapter".
+- [local-date-adapter.ts](src/app/core/util/local-date-adapter.ts) controls how date fields are typed.
+  - They are always typed `YYYY-MM-DD`, the Canadian standard. `es-CA` would otherwise show
+    `30/11/2026`.
+  - The adapter parses that format as a local date. `NativeDateAdapter` reads it as UTC midnight, which
+    lands a day early in Montréal.
 
-- Fonts: **Plus Jakarta Sans** (`--font-display`, headings), **Inter** (`--font-body`), **IBM Plex Mono**
-  (`--font-mono`: prices, expedientes, dimensions — anything measured).
-- **Dark mode** ships via `@media (prefers-color-scheme: dark)` on `:root`, plus `color-scheme: light dark`.
-  Never hard-code `#fff`/`rgba(255,255,255,…)`; use `--surface`, or `--scrim`/`--scrim-ink` for the
-  translucent overlays on top of photos.
-- **Architectural** aesthetic: line floor plans, dimension ticks, measurement marks. Sober, roomy,
-  photo-first. Rounded cards (`--radius-lg`), generous `--space-*`.
-- **Hard rule: nothing that looks templated or "AI-generated."** No cream + high-contrast serif +
-  terracotta, no purple gradients, no emoji as icons — inline SVG only (stroke `currentColor`,
-  `stroke-width="2"`, `aria-hidden="true"`).
-- **Accessibility is part of the token layer, not an afterthought:** body text is 16px (`--text-base`),
-  every interactive element clears 44×44px (`--touch`) — compact controls keep the tap area with a
-  centred `::after`, never by shrinking it — control borders use `--line-strong` (≥3:1, WCAG 1.4.11),
-  and `styles.css` ends with a mandatory `prefers-reduced-motion` block.
+**Colour roles — non-overlapping. Do not blur them:**
+- `--espresso` = **action**: the primary button (`mat-flat-button`).
+- `--bronze` = **brand and active state**: tab indicator, focus ring, active nav link, italic words in titles.
+- `--slate` = **verified/measured**. It is reserved **solely** for the differentiator, via `.trust`: the 3D
+  tour badge, the floor model, the measured rooms and the derived total area. If slate appears on ordinary
+  UI it stops meaning anything, and the one thing that separates Rentaree from Centris disappears.
+- **Status colour follows meaning:** sage = done/ok, ochre = pending, terra = error/cancelled. A status
+  chip never uses espresso. `scanStatusChip()` maps scan statuses.
+- **Neutrals:**
+  - `--bg` and `--card` for surfaces, `--linen` for fills.
+  - `--line`/`--line2` for dividers. `--line-strong` is the only valid control border (≥3:1, WCAG 1.4.11).
+  - `--ink`/`--ink2`/`--ink3` for text.
+  - `--scrim` for overlays on photos. Never hard-code `#fff`/`rgba(255,255,255,…)`.
+- **Light only** (`color-scheme: light`): the reference has no dark mode, so the old one was not carried over.
 
-**Shared primitives — reuse, never redefine locally.** Duplicating one of these in a component's inline
-styles is how the drift happened (`.msg` had five different-looking copies before it was promoted):
-`.btn` (+ `--primary`/`--ghost`/`--sm`/`--block`), `.input`, `.field` (+ `__label`/`__hint`/`__error`),
-`.chip` (+ `__count`/`.is-on`), `.tag` (the non-clickable twin of `.chip` — never put `.chip` on a
-`<span>`, it inherits the pointer cursor and a 44px tap area that would cover its neighbours), `.seg`
-(segmented control, `button.is-on`), `.badge` (+ `--trust`/`--muted`/`--ok`), `.msg` (+ `--error`/`--ok`),
-`.panel`, `.table`, `.mark` (+ `__tick`, the logo), `.skip`, `.scrim`, `.sr-only`, `.tap-44`,
-`.mono-label`. Active state is always the class `.is-on`.
+**Type and size:**
+- Cormorant Garamond (`--serif`) is for headings, prices and KPI figures; Manrope (`--font`) is for the UI.
+- Sizes are mobile-first in `--fs-*`. Under `(min-width: 960px) and (pointer: fine)` they switch to the
+  reference's exact desktop scale (13.5px base). On touch, body text is 15px and inputs 16px, because iOS
+  zooms the page below 16px.
+- Figures use `.tnum`. There is no monospace font any more.
 
-A component's inline `styles` should carry **layout, density and one-off decoration only**. If you find
-yourself restating a border, a radius, a font or a state colour, the primitive is what needs changing.
-`.msg` deliberately carries **no margin** — spacing belongs to whoever places it.
+**Mobile first:**
+- **Bottom tab bar.** Below 760px the app nav is a fixed bottom tab bar
+  ([app-header.component.ts](src/app/core/layout/app-header.component.ts)).
+  - A screen with its own bottom bar marks it `.own-bar` (the call bar on the detail page, the save bar on
+    the form). `body:has(.own-bar)` hides the tab bar.
+  - Any other sticky bottom bar sits above the tab bar, at `bottom: calc(66px + env(safe-area-inset-bottom))`.
+  - Snackbars are lifted above it globally.
+- **Touch, hover and press.** Every interactive element clears 44px (`--touch`); compact controls keep the
+  tap area with `.tap-44`. Hover styles live only under `(hover: hover) and (pointer: fine)`. Press
+  feedback is `:active { transform: scale(.97) }`, applied globally to Material buttons.
+- **`.tools-dense`** gives toolbars Material's compact density (40px), on desktop with a mouse only. Touch
+  keeps 48px fields.
+- **Filters on mobile** open in a `mat-bottom-sheet` with `panelClass: 'sheet'`. The panelClass lands on
+  the overlay pane, so the CSS is `.sheet .mat-bottom-sheet-container`.
+- **Stacked tables.** `.t-stack` on a `<table mat-table>` turns each row into a card below 760px.
+  - Each cell carries its visible label in `<span class="cell-lb" aria-hidden="true">`. Cells keep the
+    `role=row`/`cell` that mat-table sets, and the header stays available to screen readers.
+  - The rule is global because mat-table creates `thead`/`tbody` without the encapsulation attribute.
 
-**Status colour follows meaning, not convenience.** `--accent` is action, so a *state* pill never uses it:
-finished is `.badge--ok` (`--ok`), pending is `.badge--muted`. Same reasoning as the accent/trust split.
+**Shared primitives — reuse, never redefine locally:**
+- Layout and structure: `.wrap`, `.pg-h` (page header: `.eyebrow` + serif `h1`), `.eyebrow`, `.card`
+  (+ `__h`/`__b`), `.kpis`/`.kpi` (+ `--hero`, `__lb`, `__v`, `__s`), `.scroller`, `.t-stack`/`.cell-lb`.
+- Labels and messages:
+  - `.chip` is a *non-interactive* status label with a dot (`--ok`/`--warn`/`--bad`/`--dark`/`--nodot`).
+    Clickable filters use `mat-chip-option`, never `.chip`.
+  - `.trust` is the verified/measured badge.
+  - `.msg` (+ `--error`/`--ok`) carries no margin; spacing belongs to whoever places it.
+- Utilities: `.sr-only`, `.skip`, `.tap-44`, `.tnum`.
+- Icons are inline SVG only, as `svg.i` (1.5 stroke, `currentColor`, `aria-hidden`): no emoji, no icon font.
+- A component's inline `styles` carry layout, density and one-off decoration only.
 
-**Feedback must be announced, and a live region has to pre-exist.** A `role="status"`/`role="alert"`
-element created in the same change-detection pass as its text is usually not announced. So the container
-is always in the DOM and only the content sits inside the `@if`; `.msg:empty { display: none }` keeps the
-empty one from leaving a gap. (`:empty` works because Angular's default `preserveWhitespaces: false`
-strips whitespace-only text nodes.) Anything that writes to the DB with no confirm button — the admin's
-assign-scanner / schedule / change-role — must set an acknowledgment key.
-
-**Errors are identified in text, never by colour alone** (WCAG 1.4.1 / 3.3.1). The form's `errorFor(ctrl)`
-returns a *key*; the field renders `.field__error` with an `id` that the input points to via
-`aria-describedby`, plus `aria-invalid`. A red border on its own is not an error message.
-
-**Motion goes through [core/util/motion.ts](src/app/core/util/motion.ts) — never `import 'motion'` directly.**
-`cargarAnimate()` checks `prefers-reduced-motion` *before* the dynamic `import()`, so a user who asks for
-reduced motion never even downloads the library, and the dynamic import keeps it out of the initial
-bundle (it lands in a ~22 kB lazy chunk). Use `aparecer(elements, { escalonado, desplazamiento })` for
-entrances; it no-ops when motion is reduced or the list is empty. Animate **only** `opacity` and
-`transform`. Durations and easing come from the `MOTION` constant. Stagger is capped deliberately
-(the property list animates the first 10 cards) — staggering fifty turns a signal into a wait.
-Elements are obtained with signal queries (`viewChild`/`viewChildren`) read inside an `effect()`, which
-therefore runs after render.
+**Feedback must be announced.**
+- **Live regions pre-exist.** A `role=status`/`role=alert` element created in the same change-detection
+  pass as its text is usually not announced. The container always exists, and only its content sits inside
+  the `@if`. `.msg:empty { display: none }` relies on Angular stripping whitespace-only text nodes.
+- **Long saves** (the form, the scanner's "save and complete") show errors inline in that persistent
+  `role=alert`.
+- **Writes with no confirm button** (the admin's assign-scanner and change-role) must acknowledge
+  success with a `MatSnackBar`, which announces through its own live region.
+- **When an instant save fails:**
+  - A snackbar opens with `panelClass: 'snack--error'` and `politeness: 'assertive'`.
+  - The control is set back to the stored value (`ev.source.value = …`), because the select already shows
+    the rejected choice.
+- **Errors are identified in text, never by colour alone** (WCAG 1.4.1 / 3.3.1). Use `mat-error`; Material
+  wires `aria-describedby` and `aria-invalid`. A form's `errorFor(ctrl)` returns a *key*.
 
 **Repeated controls need individual accessible names.** Six identical selects in a table all announce as
-"combo box"; each carries an `aria-label` naming its row (`admin.users.roleFor` → "Role of Marie
-Tremblay"). A container that scrolls horizontally needs `tabindex="0" role="region"` or it is unreachable
-without a mouse (WCAG 2.1.1) — that is what `.scroller` is for in the admin tables.
+"combo box". Each carries `[aria-label]` naming its row, for example `admin.users.roleFor` → "Role of Marie
+Tremblay". A container that scrolls horizontally needs `tabindex="0" role="region"`, or it is unreachable
+without a mouse (WCAG 2.1.1).
 
-**Tabs implement the full WAI-ARIA pattern or don't claim to be tabs.** `role="tablist"` obliges
-`aria-selected`, `aria-controls`, roving `tabindex` (0 on the active tab, -1 on the rest) and left/right
-arrow keys, with focus following the selection. Panels get `tabindex="0"` only when they contain no
-focusable element — the admin panels contain selects, so they must not have it.
+**Tabs and disclosures:**
+- **Tabs are always `mat-tab-group`,** which implements the full WAI-ARIA tabs pattern. Set
+  `animationDuration="0ms"`: tabs switch too often to slide.
+- **The scanner's visit list keeps a hand-rolled disclosure:** `<h2><button aria-expanded aria-controls>`.
+  `mat-expansion-panel` cannot sit inside a heading, and heading navigation is how the visits are browsed.
+  The `aria-controls` target always exists; only its content is conditional.
+
+**Motion (Emil Kowalski's rules, via the project skills):**
+- Animate only `opacity` and `transform`. Use the tokens `--ease-out`/`--ease-in-out`/`--dur-*`.
+- Nothing animates that is used tens of times a day.
+- Entrances go through [core/util/motion.ts](src/app/core/util/motion.ts), never `import 'motion'` directly.
+  - `cargarAnimate()` checks `prefers-reduced-motion` *before* the dynamic `import()`, so a user who asks
+    for reduced motion never downloads the library.
+  - Use `aparecer(elements, { escalonado, desplazamiento })`.
+  - Stagger is capped: the property list animates only its first 10 cards.
+- `styles.scss` ends with a mandatory `prefers-reduced-motion` block.
+
+**3D floor model** ([floor-model.component.ts](src/app/features/properties/property-detail/floor-model.component.ts)).
+Three.js r171 draws each room from its measured width × length. **The layout is approximate.**
+`layoutRooms()` packs the rooms into rows, because the DB stores dimensions, not positions, and the UI says
+so in a note. The Matterport tour stays a separate tab.
+- **Loading.** `three` and `OrbitControls` are `import()`ed lazily, with only type imports at the top of
+  the file.
+- **Rendering.** It renders on demand, outside `NgZone`, with `devicePixelRatio ≤ 2`. Room labels are
+  `CanvasTexture`s painted on the floor.
+- **Touch.** A "tap to explore" overlay stops the canvas from swallowing page scroll on phones.
+- **Fullscreen** uses the Fullscreen API where it exists. On iPhone it falls back to CSS (`html.fm-open`),
+  which also neutralises the `z-index` stacking context of the active `mat-tab` body.
+- **Teardown.** `ngOnDestroy` disposes every geometry, material and texture.
 
 ## i18n (trilingual: FR default, EN, ES)
 
@@ -174,7 +249,11 @@ serves `public/`).
 
 **Adding a key:** pick a semantic path (`property.form.postalCode`, never a number or the Spanish text),
 add it to `fr.json`, `en.json` and `es.json`, and use `t('…')` in the template. To verify nothing is
-missing, extract every `t('…')` literal from `src/app` and check it resolves in all three JSON files.
+missing, extract every `t('…')` literal from `src/app` and check it resolves in all three JSON files, and
+that the three files have identical key sets. Some keys are built at runtime from enum values
+(`t('roles.' + role)`, `scan.status.*`, `property.status.*`, `property.types.*`, `common.languages.*`,
+`landing.quotes.<q>.*`): a literal scan reports those prefixes as missing, so adding an enum value means
+adding its subkey by hand in all three files.
 
 ## Quebec market
 
@@ -222,21 +301,28 @@ the `properties_update` RLS policy, used only to show or hide the Edit button** 
 actually authorizes. Verified against the live DB: the owner's update touches 1 row; a non-owner
 non-admin's update touches 0.
 
-### GUI redesign — shipped in four phases
+### GUI redesign — "Lin & Bronze" (2026-11-28)
 
-The "Teal Trust Marketplace" system above is the result; it replaced a UI that had drifted into ad-hoc
-boxes and duplicated styles. All four phases are done:
-
-1. **Foundations + P0** — token layer rewritten in `styles.css`, shared primitives extracted, dark mode,
-   44px touch targets, the 3D-tour signal on the property card.
-2. **Landing** — hero, "what a listing includes" block, primitives adopted.
-3. **Detail + form** — per-field error text with `aria-describedby`, persistent live regions,
-   sticky action bar, `.block` turned into a card.
-4. **Scanner + admin + motion** — the scanner accordion became a real keyboard disclosure
-   (`<h2><button aria-expanded aria-controls>`), per-cell labels on the dimensions grid (the desktop
-   header row is hidden below 720px, so the cells need their own `<label for>`), the trust badge on the
-   dimensions block itself, acknowledgments for admin's instant saves, `aria-label`s on repeated
-   controls, `.scroller` on the tables, the full tabs pattern, and `core/util/motion.ts`.
-
-The scanner's dimensions block is where the differentiator is *produced*, so it is marked with
-`.badge--trust` and states the rule in words: the total area is the sum of the rooms, never typed.
+The redesign replaced the earlier "Teal Trust Marketplace" system (Plus Jakarta Sans/Inter/IBM Plex Mono,
+teal accent, dark mode); `design.md` and `tokens.css` from an even older system were deleted. What each
+screen became:
+- **Landing:** own CSS grid, bento "what a listing includes", reveal on scroll.
+- **Auth:** Material forms with per-field errors.
+- **Listing (`quebec-city`):**
+  - A dense toolbar: search, filter chips, sort, list/map toggle.
+  - Filters open in a bottom sheet on mobile.
+  - Split list + map from 1024px, and a floating preview card in map-only mode.
+- **Detail:**
+  - `mat-tab-group` viewer: photos, 3D tour, floor model, plan.
+  - KPI strip and a measured-rooms `mat-table`; tapping a room focuses it in the model.
+  - Sticky contact card on desktop, and a call bar on mobile.
+- **Form:** Material fields with `mat-error`, and a sticky save bar.
+- **Scanner:**
+  - A KPI strip (next visit, to do, done).
+  - Disclosure cards with a calendar tile for each visit.
+  - Material fields for tours and rooms; tour-host errors show under the field and take focus.
+  - A determinate progress bar while uploading, and a snackbar acknowledgment.
+- **Admin:**
+  - A KPI strip, and `mat-tab-group` with `mat-table` (sticky first column; stacked cards on mobile).
+  - Per-row `mat-select`s that save instantly, with the self-role locked.
+  - A schedule dialog with a datepicker and 30-minute time slots.

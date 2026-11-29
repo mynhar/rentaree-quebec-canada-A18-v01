@@ -1,5 +1,24 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  TemplateRef,
+  ViewContainerRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { MatBottomSheet, MatBottomSheetModule, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyService, PropertyCard } from '../property.service';
 import { PropertyFilters, EMPTY_FILTERS } from '../property-filters';
@@ -7,13 +26,13 @@ import { PROPERTY_TYPES, DEFAULT_MAP_CENTER } from '../../../core/config/constan
 import { PropertyType } from '../../../core/models/database.types';
 import { PropertyListComponent } from './property-list.component';
 import { PropertyMapComponent } from './property-map.component';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { PropertyCardComponent } from '../shared/property-card.component';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 
 /**
  * Dos modos, no cuatro. En ≥1024px "lista" se compone automáticamente con el
- * mapa al lado (lo que antes era "split"); en móvil es una cuadrícula de
- * tarjetas. Así el usuario elige *qué* quiere ver, no *cómo* maquetarlo.
+ * mapa al lado; en móvil es una cuadrícula de tarjetas. Así el usuario elige
+ * *qué* quiere ver, no *cómo* maquetarlo.
  */
 type ViewMode = 'lista' | 'mapa';
 type SortMode = 'relevantes' | 'recientes' | 'precio-asc' | 'precio-desc';
@@ -41,218 +60,292 @@ function distanceKm(
   standalone: true,
   imports: [
     RouterLink,
+    NgTemplateOutlet,
+    TranslocoDirective,
+    MatBottomSheetModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
     PropertyListComponent,
     PropertyMapComponent,
-    TranslocoDirective,
+    PropertyCardComponent,
     AppHeaderComponent,
   ],
   template: `
     <ng-container *transloco="let tr">
     <app-header />
 
-    @if (auth.needsProfileCompletion()) {
-      <div class="notice">
-        {{ tr('property.notice.completePhone') }}
-        <a routerLink="/completar-perfil">{{ tr('property.notice.completeNow') }}</a>
-      </div>
-    }
+    <main id="main" class="main">
+      <h1 class="sr-only">{{ tr('property.list.heading') }}</h1>
 
-    <!-- Fila 1: la búsqueda es la acción primaria del patrón marketplace, así que
-         ocupa el ancho y no compite con seis controles del mismo peso. -->
-    <div class="searchbar">
-      <div class="search">
-        <svg class="search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
-        </svg>
-        <input class="input" type="search" [placeholder]="tr('property.search.placeholder')"
-          [value]="filters().text" (input)="onText($any($event.target).value)" />
-      </div>
-
-      <div class="seg">
-        <button [class.is-on]="mode() === 'lista'" (click)="mode.set('lista')"
-          [attr.aria-pressed]="mode() === 'lista'">{{ tr('property.view.list') }}</button>
-        <button [class.is-on]="mode() === 'mapa'" (click)="mode.set('mapa')"
-          [attr.aria-pressed]="mode() === 'mapa'">{{ tr('property.view.map') }}</button>
-      </div>
-    </div>
-
-    <!-- Fila 2: refinado. Secundario de forma explícita. -->
-    <div class="refine">
-      <button class="chip" [class.is-on]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"
-        [attr.aria-expanded]="filtersOpen()" aria-controls="panel-filtros">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" aria-hidden="true">
-          <path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>
-        </svg>
-        {{ tr('property.filters.button') }}
-        @if (activeFilterCount() > 0) { <span class="chip__count">{{ activeFilterCount() }}</span> }
-      </button>
-
-      <!-- El diferenciador también como filtro: es lo que trae al usuario aquí. -->
-      <button class="chip" [class.is-on]="filters().onlyScanned" (click)="toggleScanned()"
-        [attr.aria-pressed]="filters().onlyScanned">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/>
-        </svg>
-        {{ tr('property.filters.scanned') }}
-      </button>
-
-      @if (auth.isAuthenticated()) {
-        <button class="chip" [class.is-on]="filters().onlyMine"
-          (click)="onMine(!filters().onlyMine)" [attr.aria-pressed]="filters().onlyMine">
-          {{ tr('property.filters.mine') }}
-        </button>
+      @if (auth.needsProfileCompletion()) {
+        <p class="msg notice">
+          <span>{{ tr('property.notice.completePhone') }}
+            <a routerLink="/completar-perfil">{{ tr('property.notice.completeNow') }}</a></span>
+        </p>
       }
 
-      <select class="input sort" [value]="sort()"
-        (change)="sort.set($any($event.target).value)"
-        [attr.aria-label]="tr('property.sort.label')">
-        <option value="relevantes">{{ tr('property.sort.relevant') }}</option>
-        <option value="recientes">{{ tr('property.sort.recent') }}</option>
-        <option value="precio-asc">{{ tr('property.sort.priceAsc') }}</option>
-        <option value="precio-desc">{{ tr('property.sort.priceDesc') }}</option>
-      </select>
+      <div class="tools tools-dense">
+        <!-- La búsqueda es la acción primaria del patrón marketplace. -->
+        <mat-form-field class="search">
+          <svg matIconPrefix class="i search__i" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input matInput type="search" enterkeyhint="search" autocomplete="off"
+            [attr.aria-label]="tr('property.search.label')"
+            [placeholder]="tr('property.search.placeholder')"
+            [value]="filters().text" (input)="onText($any($event.target).value)" />
+        </mat-form-field>
 
-      <span class="results" aria-live="polite">
-        {{ loading() ? '…' : tr('property.results', { count: visibleProperties().length }) }}
-      </span>
-    </div>
+        <mat-button-toggle-group class="view" hideSingleSelectionIndicator
+          [value]="mode()" (change)="mode.set($event.value)" [attr.aria-label]="tr('property.view.label')">
+          <mat-button-toggle value="lista">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+            <span class="view__t">{{ tr('property.view.list') }}</span>
+          </mat-button-toggle>
+          <mat-button-toggle value="mapa">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14"/><path d="M15 6v14"/>
+            </svg>
+            <span class="view__t">{{ tr('property.view.map') }}</span>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
 
-    @if (filtersOpen()) {
-      <div class="filters" id="panel-filtros">
-        <div class="filters__group">
-          <span class="filters__label">{{ tr('property.filters.type') }}</span>
-          <div class="types">
-            @for (type of types; track type.value) {
-              <button class="chip" [class.is-on]="filters().types.includes(type.value)"
-                [attr.aria-pressed]="filters().types.includes(type.value)"
-                (click)="toggleType(type.value)">{{ tr(type.labelKey) }}</button>
+        <div class="quick">
+          <button mat-stroked-button type="button" class="fbtn" (click)="openFilters()"
+            [attr.aria-expanded]="compact() ? null : filtersOpen()"
+            [attr.aria-controls]="compact() ? null : 'panel-filtros'"
+            [attr.aria-haspopup]="compact() ? 'dialog' : null">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/>
+              <path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/>
+            </svg>
+            {{ tr('property.filters.button') }}
+            @if (activeFilterCount() > 0) { <span class="count">{{ activeFilterCount() }}</span> }
+          </button>
+
+          <!-- El diferenciador también como filtro: es lo que trae al usuario aquí. -->
+          <mat-chip-listbox multiple [attr.aria-label]="tr('property.filters.quick')">
+            <mat-chip-option [selected]="filters().onlyScanned"
+              (selectionChange)="$event.isUserInput && toggleScanned()">
+              {{ tr('property.filters.scanned') }}
+            </mat-chip-option>
+            @if (auth.isAuthenticated()) {
+              <mat-chip-option [selected]="filters().onlyMine"
+                (selectionChange)="$event.isUserInput && onMine($event.selected)">
+                {{ tr('property.filters.mine') }}
+              </mat-chip-option>
+            }
+          </mat-chip-listbox>
+        </div>
+
+        <div class="meta">
+          <!-- Región viva presente siempre; solo cambia su texto. -->
+          <p class="results" role="status">
+            {{ loading() ? tr('common.loading') : tr('property.results', { count: visibleProperties().length }) }}
+          </p>
+          <mat-form-field class="sort">
+            <mat-select [value]="sort()" (selectionChange)="sort.set($event.value)"
+              [aria-label]="tr('property.sort.label')">
+              <mat-option value="relevantes">{{ tr('property.sort.relevant') }}</mat-option>
+              <mat-option value="recientes">{{ tr('property.sort.recent') }}</mat-option>
+              <mat-option value="precio-asc">{{ tr('property.sort.priceAsc') }}</mat-option>
+              <mat-option value="precio-desc">{{ tr('property.sort.priceDesc') }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </div>
+
+      <!-- Escritorio/tableta: panel en línea. Móvil: el mismo contenido en una hoja inferior. -->
+      <div class="panel" id="panel-filtros" [hidden]="compact() || !filtersOpen()">
+        @if (!compact() && filtersOpen()) { <ng-container [ngTemplateOutlet]="filtrosTpl" /> }
+      </div>
+
+      <ng-template #filtrosTpl>
+        <div class="fp tools-dense">
+          @if (compact()) { <h2 class="fp__h">{{ tr('property.filters.button') }}</h2> }
+          <div class="fp__g">
+            <span class="fp__lb" id="fp-tipo">{{ tr('property.filters.type') }}</span>
+            <mat-chip-listbox multiple aria-labelledby="fp-tipo">
+              @for (type of types; track type.value) {
+                <mat-chip-option [selected]="filters().types.includes(type.value)"
+                  (selectionChange)="$event.isUserInput && toggleType(type.value)">
+                  {{ tr(type.labelKey) }}
+                </mat-chip-option>
+              }
+            </mat-chip-listbox>
+          </div>
+          <div class="fp__g">
+            <span class="fp__lb" id="fp-precio">{{ tr('property.filters.price') }}</span>
+            <div class="fp__price" role="group" aria-labelledby="fp-precio">
+              <mat-form-field>
+                <mat-label>{{ tr('property.filters.min') }}</mat-label>
+                <input matInput type="number" inputmode="numeric" min="0" step="50"
+                  [value]="filters().priceMin ?? ''" (input)="onPrice('min', $any($event.target).value)" />
+                <span matTextSuffix>$</span>
+              </mat-form-field>
+              <span class="fp__dash" aria-hidden="true">—</span>
+              <mat-form-field>
+                <mat-label>{{ tr('property.filters.max') }}</mat-label>
+                <input matInput type="number" inputmode="numeric" min="0" step="50"
+                  [value]="filters().priceMax ?? ''" (input)="onPrice('max', $any($event.target).value)" />
+                <span matTextSuffix>$</span>
+              </mat-form-field>
+            </div>
+          </div>
+          <div class="fp__a">
+            <button mat-button type="button" (click)="clearFilters()">{{ tr('property.filters.clear') }}</button>
+            @if (compact()) {
+              <button mat-flat-button type="button" class="fp__go" (click)="closeFilters()">
+                {{ loading() ? tr('common.loading') : tr('property.filters.showResults', { count: visibleProperties().length }) }}
+              </button>
             }
           </div>
         </div>
-        <div class="filters__group">
-          <span class="filters__label">{{ tr('property.filters.price') }}</span>
-          <div class="price">
-            <input class="input" type="number" min="0" [placeholder]="tr('property.filters.min')"
-              [value]="filters().priceMin ?? ''" (input)="onPrice('min', $any($event.target).value)" />
-            <span aria-hidden="true">—</span>
-            <input class="input" type="number" min="0" [placeholder]="tr('property.filters.max')"
-              [value]="filters().priceMax ?? ''" (input)="onPrice('max', $any($event.target).value)" />
-          </div>
-        </div>
-        <button class="btn btn--ghost btn--sm clear" (click)="clearFilters()">
-          {{ tr('property.filters.clear') }}
-        </button>
-      </div>
-    }
+      </ng-template>
 
-    <!-- Dos modos en lugar de cuatro. En pantalla ancha "lista" ya es lista+mapa,
-         así que el antiguo "split" deja de ser una opción que el usuario tenga
-         que entender (y que en móvil no hacía nada). -->
-    <div class="content" [class.content--split]="showList() && showMap()">
-      @if (showList()) {
-        <div class="scroll">
-          <app-property-list [layout]="wide() ? 'list' : 'grid'" [properties]="visibleProperties()"
-            [selectedId]="selectedId()" [loading]="loading()" (select)="onSelect($event)" />
-        </div>
-      }
-      @if (showMap()) {
-        <app-property-map [properties]="visibleProperties()" [center]="center()"
-          [selectedId]="selectedId()" (markerSelect)="onSelect($event)" />
-      }
-    </div>
+      <div class="content" [class.content--split]="showList() && showMap()">
+        @if (showList()) {
+          <div class="scroll">
+            <app-property-list layout="grid" [stretch]="!showMap()" [properties]="visibleProperties()"
+              [selectedId]="selectedId()" [loading]="loading()" (select)="onSelect($event)" />
+          </div>
+        }
+        @if (showMap()) {
+          <div class="mapbox">
+            <app-property-map [properties]="visibleProperties()" [center]="center()"
+              [selectedId]="selectedId()" (markerSelect)="onSelect($event)" />
+
+            <!-- Solo mapa: el pin tocado se muestra en una tarjeta flotante. -->
+            @if (!showList() && selectedProperty(); as p) {
+              <div class="preview">
+                <button mat-icon-button type="button" class="preview__x" (click)="selectedId.set(null)"
+                  [attr.aria-label]="tr('common.close')">
+                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+                </button>
+                <app-property-card [property]="p" layout="list" [stretch]="true" />
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </main>
     </ng-container>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; height: 100dvh; }
+    /* La barra inferior de móvil (app-header) es fija: se descuenta su alto. */
+    @media (max-width: 759px) {
+      :host { height: calc(100dvh - 66px - env(safe-area-inset-bottom, 0px)); }
+    }
+    .main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .notice { margin: var(--s3) var(--gutter) 0; }
+    .notice a { margin-left: var(--s1); font-weight: 700; }
 
-    .notice {
-      background: var(--warn-050); color: var(--warn);
-      padding: 12px var(--space-lg); font-size: var(--text-sm);
-      border-bottom: 1px solid var(--line);
+    /* — Barra de herramientas: móvil primero — */
+    .tools {
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3);
+      padding: var(--s3) var(--gutter); background: var(--cream); border-bottom: 1px solid var(--line);
     }
-    .notice a { color: var(--warn); text-decoration: underline; margin-left: var(--space-xs); }
+    .search { flex: 1 1 0; min-width: 0; }
+    .search__i { width: 18px; height: 18px; margin: 0 2px 0 10px; color: var(--ink3); }
+    .view { flex: none; --mat-standard-button-toggle-height: 44px; }
+    .view .i { width: 17px; height: 17px; vertical-align: -3px; }
+    .view__t { margin-left: 6px; }
+    .quick {
+      flex: 0 0 calc(100% + 2 * var(--gutter)); min-width: 0; display: flex; align-items: center; gap: var(--s2);
+      overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+      margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
+      --mdc-chip-container-height: 36px; --mdc-outlined-button-container-height: 36px;
+    }
+    .quick::-webkit-scrollbar { display: none; }
+    .quick mat-chip-listbox { flex: none; }
+    .fbtn { flex: none; }
+    .fbtn .i { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+    .count {
+      display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px;
+      padding: 0 6px; border-radius: var(--pill); background: var(--espresso); color: var(--cream);
+      font-size: 11px; font-weight: 700;
+    }
+    .meta { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+    .results { font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink3); }
+    .sort { width: 210px; flex: none; }
 
-    /* — Fila 1: búsqueda dominante — */
-    .searchbar {
-      display: flex; align-items: center; gap: var(--space-md);
-      padding: var(--space-md) var(--space-lg) var(--space-sm);
+    @media (max-width: 419px) {
+      .view__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .view .i { vertical-align: -4px; }
     }
-    .search { position: relative; flex: 1 1 auto; min-width: 0; }
-    .search .input { padding-left: 44px; }
-    .search__icon {
-      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
-      width: 18px; height: 18px; color: var(--ink-3); pointer-events: none;
+    @media (min-width: 760px) {
+      .quick { flex: 1 1 auto; margin: 0; padding: 0; }
+      .meta { flex: 0 0 auto; margin-left: auto; }
+      .view { --mat-standard-button-toggle-height: 40px; }
     }
-
-    /* — Fila 2: refinado, explícitamente secundario — */
-    .refine {
-      display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap;
-      padding: 0 var(--space-lg) var(--space-md);
-      border-bottom: 1px solid var(--line);
-    }
-    .results {
-      font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-3);
-      margin-left: var(--space-sm);
-    }
-    .sort {
-      margin-left: auto; width: auto; min-height: 36px;
-      padding: 7px 34px 7px 14px; font-size: var(--text-sm);
-      appearance: none; cursor: pointer;
-      background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
-                        linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
-      background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
-      background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+    @media (min-width: 1024px) {
+      .tools { flex-wrap: nowrap; }
+      .search { flex: 0 1 380px; order: 1; }
+      .quick { order: 2; flex: 0 1 auto; }
+      .meta { order: 3; }
+      .view { order: 4; }
     }
 
-    .filters {
-      display: flex; align-items: flex-end; gap: var(--space-xl); flex-wrap: wrap;
-      padding: var(--space-md) var(--space-lg);
-      border-bottom: 1px solid var(--line); background: var(--surface-2);
+    /* — Panel de filtros (en línea o dentro de la hoja) — */
+    .panel { border-bottom: 1px solid var(--line); background: var(--linen); padding: var(--s4) var(--gutter); }
+    .fp { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s4) var(--s6); }
+    .fp__h { font-size: var(--fs-h2); flex-basis: 100%; }
+    .fp__g { min-width: 0; }
+    .fp__lb { display: block; font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--ink3); margin-bottom: var(--s2); }
+    .fp__price { display: flex; align-items: center; gap: var(--s2); }
+    .fp__price mat-form-field { width: 140px; min-width: 0; }
+    .fp__dash { color: var(--ink3); }
+    .fp__a { margin-left: auto; display: flex; gap: var(--s2); }
+    @media (max-width: 759px) {
+      /* nowrap: en columna con wrap, la línea toma el ancho del hijo más ancho. */
+      .fp { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+      .fp__price mat-form-field { width: auto; flex: 1; }
+      .fp__a { margin: var(--s2) 0 0; justify-content: space-between; }
+      .fp__go { flex: 1; height: 48px; }
     }
-    .filters__label {
-      display: block; font-size: var(--text-sm); font-weight: 600;
-      color: var(--ink); margin-bottom: var(--space-sm);
-    }
-    .types { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-    .price { display: flex; align-items: center; gap: var(--space-sm); }
-    .price .input { width: 110px; }
-    .price span { color: var(--ink-3); }
-    .clear { margin-left: auto; align-self: center; }
 
-    .content { flex: 1; min-height: 0; }
-    .content .scroll { height: 100%; overflow: auto; }
-    .content--split { display: grid; grid-template-columns: minmax(400px, 1fr) 1.2fr; }
+    /* — Contenido — */
+    .content { flex: 1; min-height: 0; position: relative; }
+    .scroll, .mapbox { height: 100%; }
+    .scroll { overflow: auto; overscroll-behavior: contain; }
+    .mapbox { position: relative; }
+    .content--split { display: grid; grid-template-columns: minmax(420px, 1fr) 1.15fr; }
     .content--split .scroll { border-right: 1px solid var(--line); }
 
-    @media (max-width: 1023px) {
-      .searchbar { flex-wrap: wrap; }
-      .seg { width: 100%; }
-      .seg button { flex: 1; justify-content: center; }
+    .preview {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
+      display: grid; justify-items: end; gap: var(--s2);
+      animation: pv-in var(--dur) var(--ease-out);
     }
-    @media (max-width: 720px) {
-      .searchbar { padding: var(--space-md) var(--space-md) var(--space-sm); }
-      .refine { padding: 0 var(--space-md) var(--space-md); }
-      .filters { padding: var(--space-md); gap: var(--space-lg); }
-      .filters__group { width: 100%; }
-      .results { width: 100%; margin: var(--space-xs) 0 0; }
-      .sort { margin-left: 0; flex: 1 1 140px; }
-      .price .input { flex: 1; width: auto; }
-      .clear { margin-left: 0; width: 100%; }
-    }
+    .preview app-property-card { width: 100%; box-shadow: var(--shadow-lg); border-radius: var(--r); }
+    .preview__x { background: var(--card); box-shadow: var(--shadow); }
+    @media (min-width: 760px) { .preview { left: auto; right: 24px; bottom: 24px; width: 400px; } }
+    @keyframes pv-in { from { opacity: 0; transform: translateY(12px); } }
   `],
 })
 export class QuebecCityComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   private readonly svc = inject(PropertyService);
+  private readonly sheet = inject(MatBottomSheet);
+  private readonly i18n = inject(TranslocoService);
+  private readonly vcr = inject(ViewContainerRef);
 
   readonly types = PROPERTY_TYPES;
 
   readonly mode = signal<ViewMode>('lista');
   /** ≥1024px: hay sitio para lista y mapa a la vez. */
   readonly wide = signal(false);
+  /** ≤759px (la de la barra inferior): los filtros van en una hoja inferior. */
+  readonly compact = signal(false);
   readonly filtersOpen = signal(false);
   readonly filters = signal<PropertyFilters>({ ...EMPTY_FILTERS });
   readonly properties = signal<PropertyCard[]>([]);
@@ -261,6 +354,9 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   readonly center = signal<{ lat: number; lng: number }>(DEFAULT_MAP_CENTER);
   /** True cuando la geolocalización del usuario tuvo éxito (define "relevantes"). */
   readonly userLocated = signal(false);
+
+  private readonly filtrosTpl = viewChild<TemplateRef<unknown>>('filtrosTpl');
+  private sheetRef?: MatBottomSheetRef;
 
   /** Orden del listado (la consulta llega por 'created_at' desc = recientes). */
   readonly sort = signal<SortMode>('relevantes');
@@ -303,42 +399,74 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     );
   });
 
+  readonly selectedProperty = computed(
+    () => this.visibleProperties().find((p) => p.id === this.selectedId()) ?? null,
+  );
+
   readonly showList = computed(() => this.mode() === 'lista');
   readonly showMap = computed(() => this.mode() === 'mapa' || this.wide());
 
+  readonly activeFilterCount = computed(() => {
+    const f = this.filters();
+    return f.types.length + (f.priceMin != null ? 1 : 0) + (f.priceMax != null ? 1 : 0);
+  });
+
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private mq: MediaQueryList | undefined;
-  private onMq = (e: MediaQueryListEvent) => this.wide.set(e.matches);
+  private mqWide: MediaQueryList | undefined;
+  private mqCompact: MediaQueryList | undefined;
+  private onWide = (e: MediaQueryListEvent) => this.wide.set(e.matches);
+  private onCompact = (e: MediaQueryListEvent) => {
+    this.compact.set(e.matches);
+    // La hoja solo existe en móvil: al ensanchar la ventana se cierra.
+    if (!e.matches) this.closeFilters();
+  };
 
   ngOnInit(): void {
     void this.load();
     this.locateUser();
     // El mapa solo se instancia si de verdad cabe: crear una instancia de
     // MapLibre para ocultarla con display:none sería tirar memoria en móvil.
-    this.mq = window.matchMedia('(min-width: 1024px)');
-    this.wide.set(this.mq.matches);
-    this.mq.addEventListener('change', this.onMq);
+    this.mqWide = window.matchMedia('(min-width: 1024px)');
+    this.mqCompact = window.matchMedia('(max-width: 759px)');
+    this.wide.set(this.mqWide.matches);
+    this.compact.set(this.mqCompact.matches);
+    this.mqWide.addEventListener('change', this.onWide);
+    this.mqCompact.addEventListener('change', this.onCompact);
   }
 
   ngOnDestroy(): void {
-    this.mq?.removeEventListener('change', this.onMq);
+    this.mqWide?.removeEventListener('change', this.onWide);
+    this.mqCompact?.removeEventListener('change', this.onCompact);
+    this.closeFilters();
     clearTimeout(this.timer);
   }
 
-  activeFilterCount(): number {
-    const f = this.filters();
-    return (
-      f.types.length +
-      (f.priceMin != null ? 1 : 0) +
-      (f.priceMax != null ? 1 : 0)
-    );
+  // --- Panel / hoja de filtros ---
+  openFilters(): void {
+    if (!this.compact()) {
+      this.filtersOpen.update((v) => !v);
+      return;
+    }
+    const tpl = this.filtrosTpl();
+    if (!tpl) return;
+    this.sheetRef = this.sheet.open(tpl, {
+      panelClass: 'sheet',
+      // Texto efímero (no se guarda en un signal), así que traducirlo aquí no lo congela.
+      ariaLabel: this.i18n.translate('property.filters.button'),
+      autoFocus: 'first-heading',
+      viewContainerRef: this.vcr,
+    });
+    this.sheetRef.afterDismissed().subscribe(() => (this.sheetRef = undefined));
   }
 
-  toggleScanned(): void {
-    this.filters.update((f) => ({ ...f, onlyScanned: !f.onlyScanned }));
+  closeFilters(): void {
+    this.sheetRef?.dismiss();
   }
 
   // --- Cambios de filtro ---
+  toggleScanned(): void {
+    this.filters.update((f) => ({ ...f, onlyScanned: !f.onlyScanned }));
+  }
   onText(text: string): void {
     this.filters.update((f) => ({ ...f, text }));
     this.schedule();

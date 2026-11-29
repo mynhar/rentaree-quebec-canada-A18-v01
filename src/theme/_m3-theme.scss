@@ -1,0 +1,185 @@
+// Tema M3 de Angular Material para Rentaree.
+//
+// Generado con 'ng generate @angular/material:m3-theme' a partir de la carta de
+// agencia-inmobiliaria (primario bronce #9a6b3a, secundario nogal #6e4b30,
+// terciario pizarra #4f6b85, neutro #968878) y AJUSTADO A MANO en tres puntos:
+//
+// 1. neutral 87–99: el generador daba superficies melocotón (#fcebd9…). Se
+//    sustituyen por los crema/lino exactos de la referencia, para que diálogos,
+//    menús y paneles de Material sean del mismo papel que el resto de la app.
+// 2. neutral-variant 50/80: 50 es el borde de los campos (outline) → #968878,
+//    que da ≥3:1 sobre la tarjeta (WCAG 1.4.11); 80 es el divisor → --line2.
+// 3. error: la referencia marca los errores en terracota, no en rojo puro.
+//
+// No uses estos valores en CSS propio: usa los tokens de src/styles.scss.
+
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+$_palettes: (
+  primary: (
+    0: #000000,
+    10: #2c1600,
+    20: #4a2800,
+    25: #583305,
+    30: #653e10,
+    35: #73491b,
+    40: #805526,
+    50: #9d6d3c,
+    60: #b98653,
+    70: #d7a06a,
+    80: #f5bb83,
+    90: #ffdcbe,
+    95: #ffeee0,
+    98: #fff8f5,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+  secondary: (
+    0: #000000,
+    10: #2e1502,
+    20: #472911,
+    25: #54341b,
+    30: #603f25,
+    35: #6e4b30,
+    40: #7b563b,
+    50: #966f51,
+    60: #b38869,
+    70: #cfa281,
+    80: #edbd9b,
+    90: #ffdcc4,
+    95: #ffede3,
+    98: #fff8f5,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+  tertiary: (
+    0: #000000,
+    10: #001d32,
+    20: #14334a,
+    25: #213e56,
+    30: #2d4962,
+    35: #39556e,
+    40: #45617b,
+    50: #5e7a95,
+    60: #7794af,
+    70: #92aecb,
+    80: #adcae7,
+    90: #cde5ff,
+    95: #e7f2ff,
+    98: #f7f9ff,
+    99: #fcfcff,
+    100: #ffffff,
+  ),
+  neutral: (
+    0: #000000,
+    4: #0e0a06,
+    6: #151009,
+    10: #2b2119,
+    12: #2f241b,
+    17: #32291c,
+    20: #392f22,
+    22: #3d3326,
+    24: #42382b,
+    25: #443a2d,
+    30: #504537,
+    35: #5c4f43,
+    40: #695c4e,
+    50: #827566,
+    60: #9d8e7e,
+    70: #b8a998,
+    80: #d4c4b2,
+    87: #e4dacb,
+    90: #ece4d6,
+    92: #efe8dc,
+    94: #f4eee4,
+    95: #f6f1e9,
+    96: #f8f4ed,
+    98: #fbf8f2,
+    99: #fffdf9,
+    100: #ffffff,
+  ),
+  neutral-variant: (
+    0: #000000,
+    10: #231a11,
+    20: #392e25,
+    25: #44392f,
+    30: #50453a,
+    35: #5c5046,
+    40: #695c51,
+    50: #968878,
+    60: #9d8e82,
+    70: #b8a89b,
+    80: #ddd1bf,
+    90: #ebe2d4,
+    95: #f6f1e9,
+    98: #fbf8f2,
+    99: #fffdf9,
+    100: #ffffff,
+  ),
+  error: (
+    0: #000000,
+    10: #3b0900,
+    20: #5f1600,
+    25: #6f2008,
+    30: #802a12,
+    35: #91351c,
+    40: #a34027,
+    50: #c25838,
+    60: #e3714f,
+    70: #ff8f6d,
+    80: #ffb59f,
+    90: #ffdbd0,
+    95: #ffede8,
+    98: #fff8f6,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+);
+
+$_rest: (
+  secondary: map.get($_palettes, secondary),
+  neutral: map.get($_palettes, neutral),
+  neutral-variant: map.get($_palettes, neutral-variant),
+  error: map.get($_palettes, error),
+);
+$_primary: map.merge(map.get($_palettes, primary), $_rest);
+$_tertiary: map.merge(map.get($_palettes, tertiary), $_rest);
+
+// Cormorant Garamond para títulos (display/headline/title-large: títulos de
+// diálogo incluidos) y Manrope para todo lo demás, igual que la referencia.
+$_typography: (
+  brand-family: 'Cormorant Garamond',
+  plain-family: 'Manrope',
+  bold-weight: 700,
+  medium-weight: 600,
+  regular-weight: 400,
+);
+
+$_color: (
+  theme-type: light,
+  primary: $_primary,
+  tertiary: $_tertiary,
+);
+
+$light-theme: mat.define-theme((
+  color: $_color,
+  typography: $_typography,
+  density: (scale: 0),
+));
+
+// Solo para los campos de formulario: 48px de alto en vez de 56px. Sigue
+// superando los 44px táctiles y acerca la densidad a la de la referencia.
+$dense-theme: mat.define-theme((
+  color: $_color,
+  typography: $_typography,
+  density: (scale: -2),
+));
+
+// Barras de herramientas en escritorio con ratón (búsqueda, orden): 40px, la
+// altura más cercana a los 34px de la referencia. Nunca en táctil.
+$compact-theme: mat.define-theme((
+  color: $_color,
+  typography: $_typography,
+  density: (scale: -4),
+));

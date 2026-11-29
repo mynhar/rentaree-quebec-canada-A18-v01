@@ -24,338 +24,236 @@ import { errorMessage } from '../../../core/util/errors';
 import { PhotoPickerComponent } from '../shared/photo-picker.component';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 
 @Component({
   selector: 'app-property-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PhotoPickerComponent, AppHeaderComponent, TranslocoDirective],
+  imports: [
+    ReactiveFormsModule, RouterLink, TranslocoDirective,
+    MatButtonModule, MatCheckboxModule, MatChipsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
+    PhotoPickerComponent, AppHeaderComponent,
+  ],
   template: `
     <ng-container *transloco="let t">
     <app-header />
 
-    <main class="wrap">
+    <main id="main" class="wrap page">
       @if (created(); as exp) {
-        <!-- Éxito: expediente generado -->
-        <section class="done">
-          <p class="eyebrow">{{ t('property.form.success.eyebrow') }}</p>
+        <!-- Éxito: el expediente como sello (lo generó la base, no Angular) -->
+        <section class="card done">
+          <span class="eyebrow">{{ t('property.form.success.eyebrow') }}</span>
           <h1>{{ t('property.form.success.title') }}</h1>
-          <p class="exp">{{ exp }}</p>
+          <p class="exp tnum">{{ exp }}</p>
           <p class="lead">
             {{ t('property.form.success.lead') }}
             @if (scanRequested()) { {{ t('property.form.success.scanRequested') }} }
           </p>
-          @if (photoError()) {
-            <p class="msg msg--error" role="alert">{{ t('property.form.photoError') }}</p>
-          }
+          <div class="msg msg--error" role="alert">@if (photoError()) { {{ t('property.form.photoError') }} }</div>
           <div class="row">
-            <a routerLink="/quebec-city" class="btn btn--primary">
-              {{ t('property.form.success.seeAll') }}
-            </a>
-            <button class="btn btn--ghost" (click)="reset()">
-              {{ t('property.form.success.another') }}
-            </button>
+            <a mat-flat-button routerLink="/quebec-city">{{ t('property.form.success.seeAll') }}</a>
+            <button mat-stroked-button type="button" (click)="reset()">{{ t('property.form.success.another') }}</button>
           </div>
         </section>
       } @else if (loadingProperty()) {
-        <p class="state">{{ t('property.detail.loading') }}</p>
+        <p class="state" role="status">{{ t('property.detail.loading') }}</p>
       } @else {
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          @if (isEdit()) {
-            <h1>{{ t('property.form.editTitle') }}</h1>
-            <p class="lead">{{ t('property.form.editLead') }}</p>
+          <header class="pg-h">
+            <div>
+              <span class="eyebrow">{{ t(isEdit() ? 'property.form.state.expediente' : 'nav.publish') }}@if (isEdit()) { · <span class="tnum">{{ expediente() }}</span> }</span>
+              <h1>{{ t(isEdit() ? 'property.form.editTitle' : 'property.form.title') }}</h1>
+              <p>{{ t(isEdit() ? 'property.form.editLead' : 'property.form.lead') }}</p>
+            </div>
+          </header>
 
-            <!-- Expediente (solo lectura: lo genera la base) y estado -->
-            <section class="block">
-              <div class="block__head">
-                <h2>{{ t('property.form.state.title') }}</h2>
-                <p>{{ t('property.form.state.lead') }}</p>
-              </div>
-              <div class="grid2">
-                <div class="field">
-                  <label class="field__label" for="ex">{{ t('property.form.state.expediente') }}</label>
-                  <input id="ex" class="input mono" [value]="expediente() ?? '—'" readonly />
-                  <small class="field__hint">{{ t('property.form.state.expedienteNote') }}</small>
-                </div>
-                <div class="field">
-                  <label class="field__label" for="st-status">{{ t('property.form.state.status') }}</label>
-                  <select id="st-status" class="input" formControlName="status">
-                    @for (s of statuses; track s) {
-                      <option [value]="s">{{ t('property.status.' + s) }}</option>
-                    }
-                  </select>
-                </div>
+          @if (isEdit()) {
+            <section class="card blk">
+              <div class="blk__h"><h2>{{ t('property.form.state.title') }}</h2><p>{{ t('property.form.state.lead') }}</p></div>
+              <div class="g2">
+                <mat-form-field>
+                  <mat-label>{{ t('property.form.state.expediente') }}</mat-label>
+                  <input matInput class="tnum" [value]="expediente() ?? '—'" readonly />
+                  <mat-hint>{{ t('property.form.state.expedienteNote') }}</mat-hint>
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>{{ t('property.form.state.status') }}</mat-label>
+                  <mat-select formControlName="status">
+                    @for (st of statuses; track st) { <mat-option [value]="st">{{ t('property.status.' + st) }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
               </div>
             </section>
-          } @else {
-            <h1>{{ t('property.form.title') }}</h1>
-            <p class="lead">{{ t('property.form.lead') }}</p>
           }
 
-          <!-- Contacto -->
-          <section class="block">
-            <div class="block__head">
-              <h2>{{ t('property.form.contact.title') }}</h2>
-              <p>{{ t('property.form.contact.lead') }}</p>
-            </div>
-            <div class="grid2">
-              <div class="field">
-                <label class="field__label" for="cf">
-                  {{ t('property.form.fields.firstName') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="cf" class="input" formControlName="contact_first_name" required
-                  [class.is-invalid]="bad('contact_first_name')"
-                  [attr.aria-invalid]="bad('contact_first_name') || null"
-                  [attr.aria-describedby]="bad('contact_first_name') ? 'cf-e' : null" />
-                @if (errorFor('contact_first_name'); as e) {
-                  <p class="field__error" id="cf-e">{{ t(e) }}</p>
-                }
-              </div>
-              <div class="field">
-                <label class="field__label" for="cl">
-                  {{ t('property.form.fields.lastName') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="cl" class="input" formControlName="contact_last_name" required
-                  [class.is-invalid]="bad('contact_last_name')"
-                  [attr.aria-invalid]="bad('contact_last_name') || null"
-                  [attr.aria-describedby]="bad('contact_last_name') ? 'cl-e' : null" />
-                @if (errorFor('contact_last_name'); as e) {
-                  <p class="field__error" id="cl-e">{{ t(e) }}</p>
-                }
-              </div>
-            </div>
-            <div class="grid2">
-              <div class="field">
-                <label class="field__label" for="cp">
-                  {{ t('property.form.fields.phone') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="cp" class="input" type="tel" placeholder="(514) 555-0142" required
-                  formControlName="contact_phone" [class.is-invalid]="bad('contact_phone')"
-                  [attr.aria-invalid]="bad('contact_phone') || null"
-                  [attr.aria-describedby]="bad('contact_phone') ? 'cp-e' : null" />
-                @if (errorFor('contact_phone'); as e) {
-                  <p class="field__error" id="cp-e">{{ t(e) }}</p>
-                }
-              </div>
-              <div class="field">
-                <label class="field__label" for="ce">{{ t('property.form.fields.email') }}</label>
-                <input id="ce" class="input" formControlName="contact_email" readonly />
-                <small class="field__hint">{{ t('property.form.contact.emailNote') }}</small>
-              </div>
+          <section class="card blk">
+            <div class="blk__h"><h2>{{ t('property.form.contact.title') }}</h2><p>{{ t('property.form.contact.lead') }}</p></div>
+            <div class="g2">
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.firstName') }}</mat-label>
+                <input matInput formControlName="contact_first_name" autocomplete="given-name" required />
+                <mat-error>{{ t(errorFor('contact_first_name') ?? 'property.form.errors.required') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.lastName') }}</mat-label>
+                <input matInput formControlName="contact_last_name" autocomplete="family-name" required />
+                <mat-error>{{ t(errorFor('contact_last_name') ?? 'property.form.errors.required') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.phone') }}</mat-label>
+                <input matInput type="tel" inputmode="tel" autocomplete="tel" placeholder="(514) 555-0142"
+                  formControlName="contact_phone" required />
+                <mat-error>{{ t(errorFor('contact_phone') ?? 'property.form.errors.phone') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.email') }}</mat-label>
+                <input matInput formControlName="contact_email" />
+                <mat-hint>{{ t('property.form.contact.emailNote') }}</mat-hint>
+              </mat-form-field>
             </div>
           </section>
 
-          <!-- Tipo -->
-          <section class="block">
-            <div class="block__head"><h2>{{ t('property.form.typeTitle') }}</h2></div>
-            <div class="chips">
+          <section class="card blk">
+            <div class="blk__h"><h2 id="ty-h">{{ t('property.form.typeTitle') }}</h2></div>
+            <mat-chip-listbox formControlName="property_type" aria-labelledby="ty-h" (change)="onType($event.value)">
               @for (type of types; track type.value) {
-                <button type="button" class="chip"
-                  [class.is-on]="form.value.property_type === type.value"
-                  [attr.aria-pressed]="form.value.property_type === type.value"
-                  (click)="form.patchValue({ property_type: type.value })">
-                  {{ t(type.labelKey) }}
-                </button>
+                <mat-chip-option [value]="type.value">{{ t(type.labelKey) }}</mat-chip-option>
               }
-            </div>
+            </mat-chip-listbox>
           </section>
 
-          <!-- Detalles -->
-          <section class="block">
-            <div class="block__head">
-              <h2>{{ t('property.form.details.title') }}</h2>
-              <p>{{ t('property.form.details.lead') }}</p>
+          <section class="card blk">
+            <div class="blk__h"><h2>{{ t('property.form.details.title') }}</h2><p>{{ t('property.form.details.lead') }}</p></div>
+            <mat-form-field>
+              <mat-label>{{ t('property.form.fields.title') }}</mat-label>
+              <input matInput [placeholder]="t('property.form.fields.titlePlaceholder')" formControlName="title" />
+            </mat-form-field>
+            <div class="g4">
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.price') }}</mat-label>
+                <input matInput type="number" inputmode="numeric" min="0" formControlName="price" required />
+                <span matTextSuffix>$</span>
+                <mat-error>{{ t(errorFor('price') ?? 'property.form.errors.required') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.bedrooms') }}</mat-label>
+                <input matInput type="number" inputmode="numeric" min="0" formControlName="bedrooms" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.bathrooms') }}</mat-label>
+                <input matInput type="number" inputmode="decimal" min="0" step="0.5" formControlName="bathrooms" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.area') }}</mat-label>
+                <input matInput type="number" inputmode="decimal" min="0" formControlName="area" />
+                <!-- Provisional: el escáner la recalcula como suma de las habitaciones. -->
+                <mat-hint>{{ t('property.form.fields.areaNote') }}</mat-hint>
+              </mat-form-field>
             </div>
-            <div class="field">
-              <label class="field__label" for="ti">{{ t('property.form.fields.title') }}</label>
-              <input id="ti" class="input" [placeholder]="t('property.form.fields.titlePlaceholder')"
-                formControlName="title" />
-            </div>
-            <div class="grid4">
-              <div class="field">
-                <label class="field__label" for="pr">
-                  {{ t('property.form.fields.price') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="pr" class="input" type="number" min="0" formControlName="price" required
-                  [class.is-invalid]="bad('price')"
-                  [attr.aria-invalid]="bad('price') || null"
-                  [attr.aria-describedby]="bad('price') ? 'pr-e' : null" />
-                @if (errorFor('price'); as e) {
-                  <p class="field__error" id="pr-e">{{ t(e) }}</p>
-                }
-              </div>
-              <div class="field">
-                <label class="field__label" for="be">{{ t('property.form.fields.bedrooms') }}</label>
-                <input id="be" class="input" type="number" min="0" formControlName="bedrooms" />
-              </div>
-              <div class="field">
-                <label class="field__label" for="ba">{{ t('property.form.fields.bathrooms') }}</label>
-                <input id="ba" class="input" type="number" min="0" step="0.5" formControlName="bathrooms" />
-              </div>
-              <div class="field">
-                <label class="field__label" for="ar">{{ t('property.form.fields.area') }}</label>
-                <input id="ar" class="input" type="number" min="0" formControlName="area" />
-                <!-- La superficie la recalcula el escáner como suma de las
-                     habitaciones medidas; aquí es solo un valor provisional. -->
-                <small class="field__hint">{{ t('property.form.fields.areaNote') }}</small>
-              </div>
-            </div>
-            <div class="field">
-              <label class="field__label" for="de">{{ t('property.form.fields.description') }}</label>
-              <textarea id="de" class="input" rows="3" formControlName="description"></textarea>
-            </div>
+            <mat-form-field>
+              <mat-label>{{ t('property.form.fields.description') }}</mat-label>
+              <textarea matInput rows="4" formControlName="description"></textarea>
+            </mat-form-field>
           </section>
 
-          <!-- Localización -->
-          <section class="block">
-            <div class="block__head">
-              <h2>{{ t('property.form.location.title') }}</h2>
-              <p>{{ t('property.form.location.lead') }}</p>
+          <section class="card blk">
+            <div class="blk__h"><h2>{{ t('property.form.location.title') }}</h2><p>{{ t('property.form.location.lead') }}</p></div>
+            <div class="g-addr">
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.unit') }}</mat-label>
+                <input matInput placeholder="5" formControlName="unit_number" />
+                <mat-hint>{{ t('property.form.fields.unitNote') }}</mat-hint>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.street') }}</mat-label>
+                <input matInput placeholder="1240 Rue Rachel E" autocomplete="address-line1" formControlName="street" required />
+                <mat-error>{{ t(errorFor('street') ?? 'property.form.errors.required') }}</mat-error>
+              </mat-form-field>
             </div>
-            <div class="grid-addr">
-              <div class="field">
-                <label class="field__label" for="un">{{ t('property.form.fields.unit') }}</label>
-                <input id="un" class="input" placeholder="5" formControlName="unit_number" />
-                <small class="field__hint">{{ t('property.form.fields.unitNote') }}</small>
-              </div>
-              <div class="field">
-                <label class="field__label" for="st">
-                  {{ t('property.form.fields.street') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="st" class="input" placeholder="1240 Rue Rachel E" required
-                  formControlName="street" [class.is-invalid]="bad('street')"
-                  [attr.aria-invalid]="bad('street') || null"
-                  [attr.aria-describedby]="bad('street') ? 'st-e' : null" />
-                @if (errorFor('street'); as e) {
-                  <p class="field__error" id="st-e">{{ t(e) }}</p>
-                }
-              </div>
+            <div class="g3">
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.city') }}</mat-label>
+                <input matInput autocomplete="address-level2" formControlName="city" required />
+                <mat-error>{{ t(errorFor('city') ?? 'property.form.errors.required') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.province') }}</mat-label>
+                <mat-select formControlName="province" required>
+                  @for (pv of provinces; track pv.code) { <mat-option [value]="pv.code">{{ pv.code }} — {{ t(pv.labelKey) }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.postalCode') }}</mat-label>
+                <input matInput placeholder="H2J 2J5" autocomplete="postal-code" autocapitalize="characters"
+                  formControlName="postal_code" required />
+                <mat-error>{{ t(errorFor('postal_code') ?? 'property.form.errors.postalCode') }}</mat-error>
+              </mat-form-field>
             </div>
-            <div class="grid3">
-              <div class="field">
-                <label class="field__label" for="ci">
-                  {{ t('property.form.fields.city') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="ci" class="input" formControlName="city" required
-                  [class.is-invalid]="bad('city')"
-                  [attr.aria-invalid]="bad('city') || null"
-                  [attr.aria-describedby]="bad('city') ? 'ci-e' : null" />
-                @if (errorFor('city'); as e) {
-                  <p class="field__error" id="ci-e">{{ t(e) }}</p>
-                }
-              </div>
-              <div class="field">
-                <label class="field__label" for="pv">
-                  {{ t('property.form.fields.province') }}<i aria-hidden="true">*</i>
-                </label>
-                <select id="pv" class="input" formControlName="province" required>
-                  @for (p of provinces; track p.code) {
-                    <option [value]="p.code">{{ p.code }} — {{ t(p.labelKey) }}</option>
-                  }
-                </select>
-              </div>
-              <div class="field">
-                <label class="field__label" for="pc">
-                  {{ t('property.form.fields.postalCode') }}<i aria-hidden="true">*</i>
-                </label>
-                <input id="pc" class="input" placeholder="H2J 2J5" formControlName="postal_code" required
-                  autocomplete="postal-code" [class.is-invalid]="bad('postal_code')"
-                  [attr.aria-invalid]="bad('postal_code') || null"
-                  [attr.aria-describedby]="bad('postal_code') ? 'pc-e' : null" />
-                @if (errorFor('postal_code'); as e) {
-                  <p class="field__error" id="pc-e">{{ t(e) }}</p>
-                }
-              </div>
-            </div>
-            <div class="field">
-              <label class="field__label" for="nb">{{ t('property.form.fields.neighbourhood') }}</label>
-              <input id="nb" class="input" placeholder="Le Plateau-Mont-Royal" formControlName="neighbourhood" />
-            </div>
+            <mat-form-field>
+              <mat-label>{{ t('property.form.fields.neighbourhood') }}</mat-label>
+              <input matInput placeholder="Le Plateau-Mont-Royal" formControlName="neighbourhood" />
+            </mat-form-field>
           </section>
 
-          <!-- GPS -->
-          <section class="block">
-            <div class="block__head">
-              <h2>{{ t('property.form.gps.title') }}</h2>
-              <p>{{ t('property.form.gps.lead') }}</p>
-            </div>
-            <div class="gps">
-              <div class="field">
-                <label class="field__label" for="la">{{ t('property.form.fields.latitude') }}</label>
-                <input id="la" class="input mono" type="number" step="any" formControlName="latitude" />
-              </div>
-              <div class="field">
-                <label class="field__label" for="lo">{{ t('property.form.fields.longitude') }}</label>
-                <input id="lo" class="input mono" type="number" step="any" formControlName="longitude" />
-              </div>
-              <button type="button" class="btn btn--ghost" (click)="locate()" [disabled]="geocoding()">
+          <section class="card blk">
+            <div class="blk__h"><h2>{{ t('property.form.gps.title') }}</h2><p>{{ t('property.form.gps.lead') }}</p></div>
+            <div class="g-gps">
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.latitude') }}</mat-label>
+                <input matInput class="tnum" type="number" step="any" formControlName="latitude" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('property.form.fields.longitude') }}</mat-label>
+                <input matInput class="tnum" type="number" step="any" formControlName="longitude" />
+              </mat-form-field>
+              <!-- Solo con botón: Nominatim admite 1 petición por segundo. -->
+              <button mat-stroked-button type="button" class="gps-btn" (click)="locate()" [disabled]="geocoding()">
                 {{ geocoding() ? t('property.form.gps.locating') : t('property.form.gps.locate') }}
               </button>
             </div>
-            <!-- La región viva existe siempre, aunque esté vacía: si se creara con
-                 el mensaje, el lector de pantalla no lo anunciaría. El resultado
-                 tarda ~1 s (Nominatim), y role=status no roba el foco. -->
-            <p class="geo" role="status">
-              @if (geoMsg(); as g) { {{ t(g.key, g.params) }} }
-            </p>
+            <!-- Región viva presente siempre: Nominatim tarda ~1 s. -->
+            <p class="msg" role="status">@if (geoMsg(); as g) { {{ t(g.key, g.params) }} }</p>
           </section>
 
-          <!-- Fotos -->
-          <section class="block">
-            <div class="block__head">
+          <section class="card blk">
+            <div class="blk__h">
               <h2>{{ t('property.form.photos.title') }}</h2>
               <p>{{ t(isEdit() ? 'property.form.photos.editLead' : 'property.form.photos.lead') }}</p>
             </div>
-            <app-photo-picker
-              [existing]="photos()"
-              [disabled]="busy()"
-              (existingRemove)="deletePhoto($event)"
-            />
+            <app-photo-picker [existing]="photos()" [disabled]="busy()" (existingRemove)="deletePhoto($event)" />
           </section>
 
-          <!-- Escaneo 3D: solo al dar de alta; después se gestiona desde el panel del escáner -->
+          <!-- Escaneo 3D: solo al dar de alta. Es el diferenciador: señal pizarra. -->
           @if (!isEdit()) {
-            <section class="block">
-              <label class="scan">
-                <input type="checkbox" formControlName="request_scan" />
-                <span>
-                  <strong>{{ t('property.form.scan.title') }}</strong>
-                  {{ t('property.form.scan.lead') }}
-                </span>
-              </label>
+            <section class="scan">
+              <mat-checkbox formControlName="request_scan">
+                <strong>{{ t('property.form.scan.title') }}</strong>
+                <span>{{ t('property.form.scan.lead') }}</span>
+              </mat-checkbox>
             </section>
           }
 
-          <!-- Igual que arriba: el contenedor con role=alert vive siempre en el
-               DOM. Aparece al pulsar «guardar», con el foco todavía en el botón,
-               así que tiene que anunciarse solo. -->
-          <div role="alert">
-            @if (errorKey() || errorText(); as _) {
-              <p class="msg msg--error">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" />
-                </svg>
-                @if (errorKey(); as key) { {{ t(key) }} } @else { {{ errorText() }} }
-              </p>
-            }
-          </div>
+          <!-- role=alert presente siempre: aparece al pulsar guardar, con el foco en el botón. -->
+          <div class="msg msg--error" role="alert">@if (errorKey() || errorText()) { @if (errorKey(); as key) { {{ t(key) }} } @else { {{ errorText() }} } }</div>
 
-          <div class="actions">
-            <button class="btn btn--primary" type="submit" [disabled]="busy()">
+          <div class="actions own-bar">
+            <button mat-flat-button type="submit" [disabled]="busy()">
               @if (busy()) {
-                @if (uploaded(); as u) {
-                  {{ t('property.form.uploading', { done: u.done, total: u.total }) }}
-                } @else {
-                  {{ t(isEdit() ? 'common.saving' : 'property.form.submitting') }}
-                }
+                @if (uploaded(); as u) { {{ t('property.form.uploading', { done: u.done, total: u.total }) }} }
+                @else { {{ t(isEdit() ? 'common.saving' : 'property.form.submitting') }} }
               } @else {
                 {{ t(isEdit() ? 'property.form.save' : 'property.form.submit') }}
               }
             </button>
             @if (isEdit()) {
-              <a [routerLink]="['/propiedad', id()]" class="btn btn--ghost">{{ t('common.cancel') }}</a>
+              <a mat-button [routerLink]="['/propiedad', id()]">{{ t('common.cancel') }}</a>
             } @else {
-              <a routerLink="/quebec-city" class="btn btn--ghost">{{ t('common.cancel') }}</a>
+              <a mat-button routerLink="/quebec-city">{{ t('common.cancel') }}</a>
             }
           </div>
         </form>
@@ -364,76 +262,56 @@ import { TranslocoDirective } from '@jsverse/transloco';
     </ng-container>
   `,
   styles: [`
-    /* Formulario largo: la única jerarquía que necesita es "bloque tras bloque".
-       Todo lo demás (.field, .input, .chip, .btn) son primitivas de styles.css. */
-    :host { display: block; min-height: 100dvh; }
-    .wrap { max-width: 760px; margin: 0 auto; padding: var(--space-2xl) var(--page-gutter) var(--space-4xl); }
-    h1 { font-size: var(--text-3xl); margin-bottom: 6px; }
-    .lead { color: var(--ink-2); font-size: var(--text-base); margin: 0 0 var(--space-sm); }
-    .state { color: var(--ink-3); padding: var(--space-3xl) 0; text-align: center; }
+    :host { display: block; }
+    .page { max-width: 820px; padding-bottom: var(--s6); }
+    form { display: flex; flex-direction: column; gap: var(--s4); }
+    .pg-h { padding-bottom: 0; }
+    .state { color: var(--ink3); padding: var(--s7) 0; text-align: center; }
 
-    /* Cada bloque es una tarjeta: separa las seis decisiones del alta en vez de
-       presentarlas como una sola pared de campos. */
-    .block {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      padding: var(--space-lg);
-      margin-top: var(--space-lg);
+    /* Cada bloque es una tarjeta: seis decisiones, no una pared de campos. */
+    .blk { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
+    .blk__h { margin-bottom: var(--s1); }
+    .blk__h h2 { font-size: var(--fs-h3); }
+    .blk__h p { margin-top: var(--s1); font-size: var(--fs-sm); color: var(--ink3); }
+    .g2, .g3, .g4, .g-addr, .g-gps { display: grid; gap: var(--s3); }
+    .gps-btn { height: 48px; }
+
+    .scan {
+      padding: var(--s4); border-radius: var(--r); background: var(--slate-soft);
+      border: 1px solid rgb(79 107 133 / 0.35);
+      --mdc-checkbox-selected-icon-color: var(--slate-ink);
+      --mdc-checkbox-selected-focus-icon-color: var(--slate-ink);
+      --mdc-checkbox-selected-hover-icon-color: var(--slate-ink);
+      --mdc-checkbox-selected-pressed-icon-color: var(--slate-ink);
     }
-    .block__head { margin-bottom: var(--space-lg); }
-    .block__head h2 { font-size: var(--text-lg); letter-spacing: -0.01em; }
-    .block__head p { margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-3); }
+    .scan strong { display: block; color: var(--ink); font-size: var(--fs-base); }
+    .scan span { display: block; color: var(--ink2); font-size: var(--fs-sm); margin-top: 2px; }
 
-    .field { margin-bottom: var(--space-md); }
-    .field__label i { color: var(--danger); font-style: normal; margin-left: 3px; }
-    .geo { margin: var(--space-sm) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
-    .geo:empty { display: none; }   /* la región viva vacía no debe dejar hueco */
-    .mono { font-family: var(--font-mono); }
-    textarea.input { resize: vertical; }
-    select.input { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%); background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
-    input[readonly] { background: var(--surface-2); color: var(--ink-3); }
-
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
-    .grid3 { display: grid; grid-template-columns: 1.2fr 1.4fr 1fr; gap: var(--space-md); }
-    .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); }
-    .grid-addr { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-md); }
-
-    .chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-
-    .gps { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--space-md); align-items: end; }
-    .gps .field { margin-bottom: 0; }
-
-    /* Escaneo 3D: es el diferenciador, así que se marca en azul-confianza. */
-    .scan { display: flex; gap: var(--space-md); align-items: flex-start; padding: var(--space-md); background: var(--trust-050); border: 1px solid var(--trust); border-radius: var(--radius-lg); cursor: pointer; }
-    .scan input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--trust); flex: none; }
-    .scan span { display: flex; flex-direction: column; gap: 3px; font-size: var(--text-sm); color: var(--ink-2); }
-    .scan strong { font-size: var(--text-base); color: var(--ink); font-weight: 600; }
-
-    .msg { margin-top: var(--space-lg); }
-
-    /* Barra de acciones pegada abajo: en un formulario de este largo, «publicar»
-       no puede estar sólo al final del scroll. */
+    /* Acciones pegadas abajo: «publicar» no puede quedar al final del scroll. */
     .actions {
-      display: flex; gap: var(--space-md); align-items: center;
-      position: sticky; bottom: 0; z-index: var(--z-sticky);
-      margin-top: var(--space-lg);
-      padding: var(--space-md) 0 calc(var(--space-md) + env(safe-area-inset-bottom));
-      background: linear-gradient(to top, var(--paper) 70%, transparent);
+      position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; gap: var(--s3); align-items: center;
+      padding: var(--s3) 0 calc(var(--s3) + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(to top, var(--bg) 72%, transparent);
     }
+    .actions button { height: 48px; padding-inline: 28px; }
 
-    /* Éxito — el expediente como sello de datos */
-    .done { text-align: center; padding: var(--space-2xl) 0; }
-    .eyebrow { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 var(--space-md); }
-    .exp { font-family: var(--font-mono); font-size: var(--text-2xl); font-weight: 700; letter-spacing: .04em; color: var(--on-graphite); margin: var(--space-md) auto; padding: var(--space-md) var(--space-lg); max-width: max-content; background: var(--graphite); border-radius: var(--radius-lg); }
-    .done .lead { max-width: 44ch; margin: 0 auto var(--space-lg); }
-    .done .msg { justify-content: center; }
-    .row { display: flex; gap: var(--space-md); justify-content: center; flex-wrap: wrap; }
+    .done { padding: var(--s6) var(--s5); text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s3); margin-top: var(--s5); }
+    .done h1 { font-size: var(--fs-h1); font-weight: 500; }
+    .exp { font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: 0.04em;
+      padding: var(--s3) var(--s5); border-radius: var(--r); background: var(--espresso); color: var(--cream); }
+    .done .lead { max-width: 46ch; color: var(--ink2); }
+    .row { display: flex; gap: var(--s3); justify-content: center; flex-wrap: wrap; }
 
-    @media (max-width: 640px) {
-      .grid2, .grid3, .grid4, .grid-addr, .gps { grid-template-columns: 1fr; }
-      .block { padding: var(--space-md); }
-      .actions .btn { flex: 1; }
+    @media (min-width: 640px) {
+      .g2 { grid-template-columns: 1fr 1fr; }
+      .g3 { grid-template-columns: 1.2fr 1.4fr 1fr; }
+      .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .g-addr { grid-template-columns: 150px 1fr; }
+      .g-gps { grid-template-columns: 1fr 1fr auto; align-items: start; }
+    }
+    @media (max-width: 639px) {
+      .blk { padding: var(--s4); }
+      .actions button { flex: 1; }
     }
   `],
 })
@@ -583,6 +461,14 @@ export class PropertyFormComponent implements OnInit {
     } catch {
       this.errorKey.set('property.form.photoDeleteError');
     }
+  }
+
+  private lastType: PropertyType = 'apartamento';
+
+  /** Un listbox de selección única deja desmarcar: el tipo es obligatorio, se restaura. */
+  onType(value: PropertyType | null | undefined): void {
+    if (value) this.lastType = value;
+    else this.form.patchValue({ property_type: this.lastType });
   }
 
   bad(ctrl: string): boolean {
