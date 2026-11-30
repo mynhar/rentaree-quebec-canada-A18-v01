@@ -87,7 +87,8 @@
       "invalidCredentials": "Courriel ou mot de passe incorrect.",
       "alreadyRegistered": "Ce courriel est déjà inscrit. Connectez-vous.",
       "emailNotConfirmed": "Confirmez votre courriel avant de vous connecter.",
-      "weakPassword": "Le mot de passe ne respecte pas les exigences."
+      "weakPassword": "Le mot de passe ne respecte pas les exigences.",
+      "deactivated": "Ce compte est désactivé : vous n'avez pas l'autorisation d'accéder à l'application. Pour le réactiver, communiquez avec l'administration de Rentaree."
     }
   },
   "profile": {
@@ -237,9 +238,10 @@
     },
     "results": "{{count}} résultats",
     "view": {
-      "list": "Liste",
-      "map": "Carte",
-      "label": "Affichage"
+      "label": "Affichage",
+      "cards": "Vignettes",
+      "split": "Vignettes + carte",
+      "map": "Carte"
     },
     "sort": {
       "label": "Trier",
@@ -551,7 +553,7 @@
     },
     "users": {
       "title": "Utilisateurs",
-      "lead": "Modifiez le rôle d'accès de chaque personne.",
+      "lead": "Consultez, ajoutez et modifiez les comptes, leur rôle et leur accès.",
       "name": "Nom",
       "email": "Courriel",
       "phone": "Téléphone",
@@ -560,7 +562,18 @@
       "search": "Rechercher une personne",
       "you": "Vous",
       "selfNote": "Votre propre rôle ne se modifie pas ici.",
-      "noMatch": "Aucune personne ne correspond à la recherche."
+      "noMatch": "Aucune personne ne correspond à la recherche.",
+      "new": "Nouvel utilisateur",
+      "status": "État",
+      "active": "Actif",
+      "inactive": "Désactivé",
+      "filter": "Filtrer par état",
+      "filterAll": "Tous",
+      "filterActive": "Actifs",
+      "filterInactive": "Désactivés",
+      "open": "Voir la fiche",
+      "openFor": "Voir la fiche de {{name}}",
+      "actions": "Actions"
     },
     "errors": {
       "load": "Impossible de charger les données.",
@@ -571,7 +584,11 @@
     "saved": {
       "assign": "Technicien mis à jour.",
       "schedule": "Visite planifiée.",
-      "role": "Rôle mis à jour."
+      "role": "Rôle mis à jour.",
+      "created": "Utilisateur créé. Transmettez-lui son mot de passe temporaire.",
+      "updated": "Fiche mise à jour.",
+      "deactivated": "Compte désactivé : la personne ne peut plus se connecter.",
+      "activated": "Compte réactivé."
     },
     "eyebrow": "Gestion",
     "lead": "Assignez les techniciens, planifiez les visites et gérez les accès.",
@@ -595,6 +612,41 @@
         "past": "La date ne peut pas être passée."
       },
       "dateHint": "AAAA-MM-JJ"
+    },
+    "user": {
+      "titleNew": "Nouvel utilisateur",
+      "titleEdit": "Modifier l'utilisateur",
+      "titleView": "Fiche de l'utilisateur",
+      "language": "Langue préférée",
+      "languageNone": "Non définie",
+      "emailHint": "C'est son identifiant de connexion.",
+      "password": "Mot de passe temporaire",
+      "passwordNew": "Nouveau mot de passe",
+      "passwordHint": "Au moins 8 caractères. Transmettez-le à la personne par un canal sûr.",
+      "passwordKeep": "Laissez vide pour conserver le mot de passe actuel.",
+      "generate": "Générer",
+      "copy": "Copier",
+      "copied": "Mot de passe copié.",
+      "memberSince": "Membre depuis",
+      "edit": "Modifier",
+      "create": "Créer l'utilisateur",
+      "save": "Enregistrer",
+      "deactivate": "Désactiver le compte",
+      "activate": "Réactiver le compte",
+      "confirmDeactivate": "Désactiver le compte de {{name}} ? La personne ne pourra plus se connecter. Ses données sont conservées et le compte peut être réactivé.",
+      "confirmActivate": "Réactiver le compte de {{name}} ? La personne pourra se connecter de nouveau.",
+      "selfNote": "C'est votre compte : votre rôle et votre accès ne se modifient pas ici.",
+      "errors": {
+        "emailExists": "Ce courriel est déjà utilisé par un autre compte.",
+        "weakPassword": "Le mot de passe est trop faible : au moins 8 caractères.",
+        "forbidden": "Votre session ne permet pas d'administrer les utilisateurs. Reconnectez-vous.",
+        "selfRole": "Vous ne pouvez pas modifier votre propre rôle.",
+        "selfDeactivate": "Vous ne pouvez pas désactiver votre propre compte.",
+        "invalid": "Certaines données sont invalides. Vérifiez les champs.",
+        "notFound": "Cet utilisateur n'existe plus.",
+        "save": "Impossible d'enregistrer l'utilisateur.",
+        "status": "Impossible de modifier l'accès de cet utilisateur."
+      }
     }
   },
   "brand": {

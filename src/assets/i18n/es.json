@@ -87,7 +87,8 @@
       "invalidCredentials": "Correo o contraseña incorrectos.",
       "alreadyRegistered": "Ese correo ya está registrado. Inicia sesión.",
       "emailNotConfirmed": "Confirma tu correo antes de iniciar sesión.",
-      "weakPassword": "La contraseña no cumple los requisitos."
+      "weakPassword": "La contraseña no cumple los requisitos.",
+      "deactivated": "Esta cuenta está desactivada: no tiene permiso para ingresar a la aplicación. Para reactivarla, comuníquese con la administración de Rentaree."
     }
   },
   "profile": {
@@ -237,9 +238,10 @@
     },
     "results": "{{count}} resultados",
     "view": {
-      "list": "Lista",
-      "map": "Mapa",
-      "label": "Vista"
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "split": "Tarjetas + mapa",
+      "map": "Mapa"
     },
     "sort": {
       "label": "Ordenar",
@@ -551,7 +553,7 @@
     },
     "users": {
       "title": "Usuarios",
-      "lead": "Cambia el rol de acceso de cada persona.",
+      "lead": "Consulte, agregue y modifique las cuentas, su rol y su acceso.",
       "name": "Nombre",
       "email": "Correo",
       "phone": "Teléfono",
@@ -560,7 +562,18 @@
       "search": "Buscar una persona",
       "you": "Tú",
       "selfNote": "Tu propio rol no se cambia desde aquí.",
-      "noMatch": "Nadie coincide con la búsqueda."
+      "noMatch": "Nadie coincide con la búsqueda.",
+      "new": "Nuevo usuario",
+      "status": "Estado",
+      "active": "Activo",
+      "inactive": "Desactivado",
+      "filter": "Filtrar por estado",
+      "filterAll": "Todos",
+      "filterActive": "Activos",
+      "filterInactive": "Desactivados",
+      "open": "Ver ficha",
+      "openFor": "Ver ficha de {{name}}",
+      "actions": "Acciones"
     },
     "errors": {
       "load": "No se pudieron cargar los datos.",
@@ -571,7 +584,11 @@
     "saved": {
       "assign": "Escáner actualizado.",
       "schedule": "Visita agendada.",
-      "role": "Rol actualizado."
+      "role": "Rol actualizado.",
+      "created": "Usuario creado. Hágale llegar su contraseña temporal.",
+      "updated": "Ficha actualizada.",
+      "deactivated": "Cuenta desactivada: la persona ya no puede ingresar.",
+      "activated": "Cuenta reactivada."
     },
     "eyebrow": "Gestión",
     "lead": "Asigna escáneres, agenda visitas y gestiona los accesos.",
@@ -595,6 +612,41 @@
         "past": "La fecha no puede ser pasada."
       },
       "dateHint": "AAAA-MM-DD"
+    },
+    "user": {
+      "titleNew": "Nuevo usuario",
+      "titleEdit": "Modificar usuario",
+      "titleView": "Ficha del usuario",
+      "language": "Idioma preferido",
+      "languageNone": "Sin definir",
+      "emailHint": "Es su identificador para ingresar.",
+      "password": "Contraseña temporal",
+      "passwordNew": "Nueva contraseña",
+      "passwordHint": "Al menos 8 caracteres. Entréguesela a la persona por un canal seguro.",
+      "passwordKeep": "Déjela vacía para conservar la contraseña actual.",
+      "generate": "Generar",
+      "copy": "Copiar",
+      "copied": "Contraseña copiada.",
+      "memberSince": "Miembro desde",
+      "edit": "Modificar",
+      "create": "Crear usuario",
+      "save": "Guardar",
+      "deactivate": "Desactivar cuenta",
+      "activate": "Reactivar cuenta",
+      "confirmDeactivate": "¿Desactivar la cuenta de {{name}}? La persona ya no podrá ingresar. Sus datos se conservan y la cuenta puede reactivarse.",
+      "confirmActivate": "¿Reactivar la cuenta de {{name}}? La persona podrá ingresar de nuevo.",
+      "selfNote": "Es su cuenta: su rol y su acceso no se modifican aquí.",
+      "errors": {
+        "emailExists": "Este correo ya lo usa otra cuenta.",
+        "weakPassword": "La contraseña es demasiado débil: al menos 8 caracteres.",
+        "forbidden": "Su sesión no permite administrar usuarios. Vuelva a ingresar.",
+        "selfRole": "No puede cambiar su propio rol.",
+        "selfDeactivate": "No puede desactivar su propia cuenta.",
+        "invalid": "Algunos datos no son válidos. Revise los campos.",
+        "notFound": "Este usuario ya no existe.",
+        "save": "No se pudo guardar el usuario.",
+        "status": "No se pudo cambiar el acceso de este usuario."
+      }
     }
   },
   "brand": {

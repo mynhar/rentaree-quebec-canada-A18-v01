@@ -24,6 +24,8 @@
       "dom"
     ]
   },
+  // supabase/functions es código Deno (Edge Functions): no lo compila Angular.
+  "exclude": ["node_modules", "dist", "supabase/functions"],
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
     "strictInjectionParameters": true,

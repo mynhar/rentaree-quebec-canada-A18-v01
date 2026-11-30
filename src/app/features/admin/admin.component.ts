@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -18,15 +19,26 @@ import { Profile, UserRole, ScanStatus } from '../../core/models/database.types'
 import { buildAddress, formatDateTime } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
 import { ScheduleDialogComponent, ScheduleDialogData, ScheduleDialogResult } from './schedule-dialog.component';
+import { ModoUsuario, UserDialogComponent, UserDialogData, UserDialogResult } from './user-dialog.component';
 
 const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
+
+type FiltroEstado = 'todos' | 'activos' | 'inactivos';
+
+/** Acuse de cada resultado del diálogo de usuario. */
+const ACUSES: Record<UserDialogResult, string> = {
+  creado: 'admin.saved.created',
+  guardado: 'admin.saved.updated',
+  desactivado: 'admin.saved.deactivated',
+  activado: 'admin.saved.activated',
+};
 
 @Component({
   selector: 'app-admin',
   standalone: true,
   imports: [
     RouterLink, TranslocoDirective, AppHeaderComponent,
-    MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTableModule, MatTabsModule,
+    MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTableModule, MatTabsModule,
   ],
   template: `
     <ng-container *transloco="let t">
@@ -126,7 +138,11 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
                             [aria-label]="t('admin.scans.scannerFor', { exp: r.properties.expediente })">
                             <mat-option value="">{{ t('admin.scans.unassigned') }}</mat-option>
                             @for (s of scanners(); track s.id) {
-                              <mat-option [value]="s.id">{{ s.first_name }} {{ s.last_name }}</mat-option>
+                              <!-- Un escáner desactivado sigue en la lista (puede tener
+                                   visitas asignadas), pero ya no se le asignan más. -->
+                              <mat-option [value]="s.id" [disabled]="!s.active">
+                                {{ s.first_name }} {{ s.last_name }}@if (!s.active) { ({{ t('admin.users.inactive') }}) }
+                              </mat-option>
                             }
                           </mat-select>
                         </mat-form-field>
@@ -170,12 +186,30 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
                   <h2>{{ t('admin.users.title') }}</h2>
                   <p class="muted">{{ t('admin.users.lead') }}</p>
                 </div>
-                <mat-form-field class="search tools-dense">
+                <button mat-flat-button type="button" class="new" (click)="openUser(null)">
+                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  {{ t('admin.users.new') }}
+                </button>
+              </div>
+              <div class="u-tools tools-dense">
+                <mat-form-field class="search" subscriptSizing="dynamic">
                   <svg matIconPrefix class="i search__i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
                   <input matInput type="search" enterkeyhint="search" autocomplete="off"
                     [attr.aria-label]="t('admin.users.search')" [placeholder]="t('admin.users.search')"
                     [value]="query()" (input)="query.set($any($event.target).value)" />
                 </mat-form-field>
+                <mat-button-toggle-group class="estado" hideSingleSelectionIndicator
+                  [value]="estado()" (change)="estado.set($event.value)" [attr.aria-label]="t('admin.users.filter')">
+                  <mat-button-toggle value="todos">
+                    {{ t('admin.users.filterAll') }} <span class="count tnum">{{ profiles().length }}</span>
+                  </mat-button-toggle>
+                  <mat-button-toggle value="activos">
+                    {{ t('admin.users.filterActive') }} <span class="count tnum">{{ activeCount() }}</span>
+                  </mat-button-toggle>
+                  <mat-button-toggle value="inactivos">
+                    {{ t('admin.users.filterInactive') }} <span class="count tnum">{{ profiles().length - activeCount() }}</span>
+                  </mat-button-toggle>
+                </mat-button-toggle-group>
               </div>
 
               @if (loading()) {
@@ -188,6 +222,15 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
                       <td mat-cell *matCellDef="let p">
                         <span class="name">{{ p.first_name }} {{ p.last_name }}</span>
                         @if (isMe(p)) { <span class="chip chip--nodot">{{ t('admin.users.you') }}</span> }
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="status">
+                      <th mat-header-cell *matHeaderCellDef>{{ t('admin.users.status') }}</th>
+                      <td mat-cell *matCellDef="let p">
+                        <span [class]="p.active ? 'chip chip--ok' : 'chip chip--bad'">
+                          {{ t(p.active ? 'admin.users.active' : 'admin.users.inactive') }}
+                        </span>
                       </td>
                     </ng-container>
 
@@ -224,8 +267,19 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
                       </td>
                     </ng-container>
 
+                    <ng-container matColumnDef="actions">
+                      <th mat-header-cell *matHeaderCellDef><span class="sr-only">{{ t('admin.users.actions') }}</span></th>
+                      <td mat-cell *matCellDef="let p" class="t-full">
+                        <!-- El nombre accesible empieza por el texto visible (WCAG 2.5.3). -->
+                        <button mat-stroked-button type="button" class="open" (click)="openUser(p)"
+                          [attr.aria-label]="t('admin.users.openFor', { name: p.first_name + ' ' + p.last_name })">
+                          {{ t('admin.users.open') }}
+                        </button>
+                      </td>
+                    </ng-container>
+
                     <tr mat-header-row *matHeaderRowDef="userCols"></tr>
-                    <tr mat-row *matRowDef="let row; columns: userCols"></tr>
+                    <tr mat-row *matRowDef="let row; columns: userCols" [class.row--off]="!row.active"></tr>
                   </table>
                   @if (filteredProfiles().length === 0) {
                     <p class="state">{{ t('admin.users.noMatch') }}</p>
@@ -258,7 +312,7 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
 
     .t { width: 100%; }
     .t--scans { min-width: 820px; }
-    .t--users { min-width: 720px; }
+    .t--users { min-width: 980px; }
     .t th { white-space: nowrap; }
     .t td { padding-block: var(--s2); vertical-align: middle; }
     /* La columna fija se separa del resto con una línea al desplazar (solo
@@ -277,6 +331,16 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
 
     .search { width: min(100%, 300px); }
     .search__i { margin-inline: 12px 4px; color: var(--ink3); }
+    .new { flex: none; }
+    .new .i { width: 18px; height: 18px; margin-right: var(--s1); }
+    .u-tools {
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4);
+      padding: 0 var(--s5) var(--s4);
+    }
+    /* El botón del filtro tiene line-height igual a su altura: el contador lo hereda. */
+    .estado .count { margin-left: var(--s1); line-height: 1; vertical-align: 1px; }
+    .row--off .name { color: var(--ink3); }
+    .open { white-space: nowrap; }
 
     @media (hover: hover) and (pointer: fine) {
       .addr:hover { color: var(--bronze-d); text-decoration: underline; }
@@ -286,6 +350,9 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
     }
     @media (max-width: 639px) {
       .search { width: 100%; }
+      .tbl .card__h { flex-wrap: wrap; }
+      .estado { width: 100%; }
+      .estado mat-button-toggle { flex: 1; }
     }
     /* En móvil la tabla se apila en tarjetas (.t-stack, styles.scss). */
     @media (max-width: 759px) {
@@ -293,6 +360,7 @@ const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
       .t--scans, .t--users { min-width: 0; }
       .cell-f { width: 100%; }
       .when { max-width: 100%; height: auto; min-height: var(--touch); white-space: normal; text-align: left; }
+      .open { width: 100%; }
     }
   `],
 })
@@ -305,13 +373,15 @@ export class AdminComponent implements OnInit {
 
   readonly roles = ROLES;
   readonly scanCols = ['property', 'status', 'scanner', 'schedule'];
-  readonly userCols = ['name', 'email', 'phone', 'role'];
+  readonly userCols = ['name', 'status', 'email', 'phone', 'role', 'actions'];
 
   readonly requests = signal<ScanRequestFull[]>([]);
   readonly profiles = signal<Profile[]>([]);
   readonly loading = signal(true);
   /** Búsqueda en la tabla de usuarios (nombre, correo o teléfono). */
   readonly query = signal('');
+  /** Filtro por estado de acceso. */
+  readonly estado = signal<FiltroEstado>('todos');
 
   // Claves de traducción; el texto crudo solo para errores de Supabase sin clave.
   readonly errorKey = signal<string | null>(null);
@@ -326,11 +396,15 @@ export class AdminComponent implements OnInit {
   readonly scheduledCount = computed(() => this.requests().filter((r) => r.status === 'agendado').length);
   readonly doneCount = computed(() => this.requests().filter((r) => r.status === 'completado').length);
 
+  readonly activeCount = computed(() => this.profiles().filter((p) => p.active).length);
+
   readonly filteredProfiles = computed(() => {
     const q = this.query().trim().toLocaleLowerCase();
-    if (!q) return this.profiles();
-    return this.profiles().filter((p) =>
-      [p.first_name, p.last_name, p.email, p.phone].some((v) => v?.toLocaleLowerCase().includes(q)),
+    const estado = this.estado();
+    return this.profiles().filter(
+      (p) =>
+        (estado === 'todos' || p.active === (estado === 'activos')) &&
+        (!q || [p.first_name, p.last_name, p.email, p.phone].some((v) => v?.toLocaleLowerCase().includes(q))),
     );
   });
 
@@ -417,6 +491,31 @@ export class AdminComponent implements OnInit {
     } catch (e) {
       ev.source.value = p.role;
       this.fail(e, 'admin.errors.role');
+    }
+  }
+
+  /**
+   * Ficha de un usuario (consultar, modificar, desactivar) o alta de uno nuevo
+   * con p = null. Las escrituras las hace el diálogo; aquí solo se recarga la
+   * lista y se confirma el resultado.
+   */
+  async openUser(p: Profile | null, modo: ModoUsuario = p ? 'ver' : 'crear'): Promise<void> {
+    const ref = this.dialog.open<UserDialogComponent, UserDialogData, UserDialogResult>(UserDialogComponent, {
+      data: { perfil: p, modo, yo: this.auth.profile()?.id ?? null },
+      width: 'min(560px, calc(100vw - 32px))',
+      maxWidth: '100vw',
+      // Al título, no al primer campo: en el teléfono abriría el teclado.
+      autoFocus: 'first-heading',
+    });
+    const res = await firstValueFrom(ref.afterClosed());
+    if (!res) return;
+    this.ack(ACUSES[res]);
+    try {
+      this.profiles.set(await this.svc.listProfiles());
+      // Si el administrador editó su propia ficha, la cabecera y el idioma lo reflejan.
+      if (p && this.isMe(p)) await this.auth.loadProfile(p.id);
+    } catch (e) {
+      this.showError(e, 'admin.errors.load');
     }
   }
 

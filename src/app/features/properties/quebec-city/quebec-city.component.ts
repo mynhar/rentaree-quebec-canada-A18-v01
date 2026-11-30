@@ -6,11 +6,12 @@ import {
   ViewContainerRef,
   computed,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { MatBottomSheet, MatBottomSheetModule, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,6 +20,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyService, PropertyCard } from '../property.service';
 import { PropertyFilters, EMPTY_FILTERS } from '../property-filters';
@@ -30,11 +32,12 @@ import { PropertyCardComponent } from '../shared/property-card.component';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 
 /**
- * Dos modos, no cuatro. En ≥1024px "lista" se compone automáticamente con el
- * mapa al lado; en móvil es una cuadrícula de tarjetas. Así el usuario elige
- * *qué* quiere ver, no *cómo* maquetarlo.
+ * Tres vistas: solo tarjetas (por defecto), tarjetas + mapa (ventana dividida)
+ * y solo mapa. La vista va en la URL (?vista=dividida|mapa) para que "atrás"
+ * desde una ficha la recupere; una visita nueva abre siempre en tarjetas.
  */
-type ViewMode = 'lista' | 'mapa';
+type ViewMode = 'tarjetas' | 'dividida' | 'mapa';
+const VISTAS: readonly ViewMode[] = ['tarjetas', 'dividida', 'mapa'];
 type SortMode = 'relevantes' | 'recientes' | 'precio-asc' | 'precio-desc';
 
 /** Distancia aproximada en km (haversine). Infinity si falta alguna coordenada. */
@@ -69,6 +72,7 @@ function distanceKm(
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatTooltipModule,
     PropertyListComponent,
     PropertyMapComponent,
     PropertyCardComponent,
@@ -100,16 +104,24 @@ function distanceKm(
             [value]="filters().text" (input)="onText($any($event.target).value)" />
         </mat-form-field>
 
+        <!-- Bajo 1600px solo iconos: el texto sigue ahí para el lector de pantalla y en el tooltip. -->
         <mat-button-toggle-group class="view" hideSingleSelectionIndicator
-          [value]="mode()" (change)="mode.set($event.value)" [attr.aria-label]="tr('property.view.label')">
-          <mat-button-toggle value="lista">
+          [value]="mode()" (change)="setMode($event.value)" [attr.aria-label]="tr('property.view.label')">
+          <mat-button-toggle value="tarjetas" [matTooltip]="tr('property.view.cards')" [matTooltipDisabled]="withLabels()">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/>
               <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
             </svg>
-            <span class="view__t">{{ tr('property.view.list') }}</span>
+            <span class="view__t">{{ tr('property.view.cards') }}</span>
           </mat-button-toggle>
-          <mat-button-toggle value="mapa">
+          <mat-button-toggle value="dividida" [matTooltip]="tr('property.view.split')" [matTooltipDisabled]="withLabels()">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M11 4v16"/>
+              <path d="M6 8.5h2M6 12h2M6 15.5h2"/><path d="M16 15s-2-1.9-2-3.4a2 2 0 0 1 4 0c0 1.5-2 3.4-2 3.4z"/>
+            </svg>
+            <span class="view__t">{{ tr('property.view.split') }}</span>
+          </mat-button-toggle>
+          <mat-button-toggle value="mapa" [matTooltip]="tr('property.view.map')" [matTooltipDisabled]="withLabels()">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14"/><path d="M15 6v14"/>
             </svg>
@@ -213,7 +225,7 @@ function distanceKm(
       <div class="content" [class.content--split]="showList() && showMap()">
         @if (showList()) {
           <div class="scroll">
-            <app-property-list layout="grid" [stretch]="!showMap()" [properties]="visibleProperties()"
+            <app-property-list [layout]="listLayout()" [stretch]="!showMap()" [properties]="visibleProperties()"
               [selectedId]="selectedId()" [loading]="loading()" (select)="onSelect($event)" />
           </div>
         }
@@ -256,8 +268,12 @@ function distanceKm(
     .search { flex: 1 1 0; min-width: 0; }
     .search__i { width: 18px; height: 18px; margin: 0 2px 0 10px; color: var(--ink3); }
     .view { flex: none; --mat-standard-button-toggle-height: 44px; }
-    .view .i { width: 17px; height: 17px; vertical-align: -3px; }
-    .view__t { margin-left: 6px; }
+    .view .i { width: 17px; height: 17px; vertical-align: -4px; }
+    .view__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    @media (min-width: 1600px) {
+      .view .i { vertical-align: -3px; }
+      .view__t { position: static; width: auto; height: auto; overflow: visible; clip: auto; margin-left: 6px; }
+    }
     .quick {
       flex: 0 0 calc(100% + 2 * var(--gutter)); min-width: 0; display: flex; align-items: center; gap: var(--s2);
       overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
@@ -277,10 +293,6 @@ function distanceKm(
     .results { font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink3); }
     .sort { width: 210px; flex: none; }
 
-    @media (max-width: 419px) {
-      .view__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-      .view .i { vertical-align: -4px; }
-    }
     @media (min-width: 760px) {
       .quick { flex: 1 1 auto; margin: 0; padding: 0; }
       .meta { flex: 0 0 auto; margin-left: auto; }
@@ -318,8 +330,15 @@ function distanceKm(
     .scroll, .mapbox { height: 100%; }
     .scroll { overflow: auto; overscroll-behavior: contain; }
     .mapbox { position: relative; }
-    .content--split { display: grid; grid-template-columns: minmax(420px, 1fr) 1.15fr; }
-    .content--split .scroll { border-right: 1px solid var(--line); }
+    /* Dividida: bajo 1024px no caben lado a lado, así que el mapa va arriba y
+       las tarjetas (compactas) debajo; desde 1024px, tarjetas a la izquierda. */
+    .content--split { display: grid; grid-template-rows: minmax(200px, 42%) minmax(0, 1fr); }
+    .content--split .mapbox { order: -1; border-bottom: 1px solid var(--line); }
+    @media (min-width: 1024px) {
+      .content--split { grid-template-rows: none; grid-template-columns: minmax(420px, 1fr) 1.15fr; }
+      .content--split .mapbox { order: 0; border-bottom: 0; }
+      .content--split .scroll { border-right: 1px solid var(--line); }
+    }
 
     .preview {
       position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
@@ -338,12 +357,21 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   private readonly sheet = inject(MatBottomSheet);
   private readonly i18n = inject(TranslocoService);
   private readonly vcr = inject(ViewContainerRef);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly types = PROPERTY_TYPES;
 
-  readonly mode = signal<ViewMode>('lista');
-  /** ≥1024px: hay sitio para lista y mapa a la vez. */
+  /** ?vista= de la URL (withComponentInputBinding). */
+  readonly vista = input<string>();
+  readonly mode = computed<ViewMode>(() => {
+    const v = this.vista() as ViewMode;
+    return VISTAS.includes(v) ? v : 'tarjetas';
+  });
+  /** ≥1024px: la vista dividida pone tarjetas y mapa lado a lado. */
   readonly wide = signal(false);
+  /** ≥1600px: el selector de vista lleva texto además del icono. */
+  readonly withLabels = signal(false);
   /** ≤759px (la de la barra inferior): los filtros van en una hoja inferior. */
   readonly compact = signal(false);
   readonly filtersOpen = signal(false);
@@ -403,8 +431,10 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     () => this.visibleProperties().find((p) => p.id === this.selectedId()) ?? null,
   );
 
-  readonly showList = computed(() => this.mode() === 'lista');
-  readonly showMap = computed(() => this.mode() === 'mapa' || this.wide());
+  readonly showList = computed(() => this.mode() !== 'mapa');
+  readonly showMap = computed(() => this.mode() !== 'tarjetas');
+  /** Dividida y apilada (bajo 1024px): tarjetas compactas, para que quepa más de una. */
+  readonly listLayout = computed(() => (this.mode() === 'dividida' && !this.wide() ? 'list' : 'grid'));
 
   readonly activeFilterCount = computed(() => {
     const f = this.filters();
@@ -413,8 +443,10 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
 
   private timer: ReturnType<typeof setTimeout> | undefined;
   private mqWide: MediaQueryList | undefined;
+  private mqLabels: MediaQueryList | undefined;
   private mqCompact: MediaQueryList | undefined;
   private onWide = (e: MediaQueryListEvent) => this.wide.set(e.matches);
+  private onLabels = (e: MediaQueryListEvent) => this.withLabels.set(e.matches);
   private onCompact = (e: MediaQueryListEvent) => {
     this.compact.set(e.matches);
     // La hoja solo existe en móvil: al ensanchar la ventana se cierra.
@@ -424,18 +456,22 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     void this.load();
     this.locateUser();
-    // El mapa solo se instancia si de verdad cabe: crear una instancia de
-    // MapLibre para ocultarla con display:none sería tirar memoria en móvil.
+    // El mapa solo se instancia en las vistas que lo muestran (@if): nunca se
+    // crea un MapLibre para ocultarlo con display:none.
     this.mqWide = window.matchMedia('(min-width: 1024px)');
+    this.mqLabels = window.matchMedia('(min-width: 1600px)');
     this.mqCompact = window.matchMedia('(max-width: 759px)');
     this.wide.set(this.mqWide.matches);
+    this.withLabels.set(this.mqLabels.matches);
     this.compact.set(this.mqCompact.matches);
     this.mqWide.addEventListener('change', this.onWide);
+    this.mqLabels.addEventListener('change', this.onLabels);
     this.mqCompact.addEventListener('change', this.onCompact);
   }
 
   ngOnDestroy(): void {
     this.mqWide?.removeEventListener('change', this.onWide);
+    this.mqLabels?.removeEventListener('change', this.onLabels);
     this.mqCompact?.removeEventListener('change', this.onCompact);
     this.closeFilters();
     clearTimeout(this.timer);
@@ -490,6 +526,19 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   clearFilters(): void {
     this.filters.set({ ...EMPTY_FILTERS });
     void this.load();
+  }
+
+  /**
+   * Cambia la vista en la URL sin crear entrada de historial: "atrás" sale de
+   * la pantalla en vez de recorrer cada cambio de vista.
+   */
+  setMode(mode: ViewMode): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { vista: mode === 'tarjetas' ? null : mode },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   onSelect(id: string): void {

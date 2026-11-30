@@ -33,6 +33,11 @@ export interface Profile {
   role: UserRole;
   /** Idioma preferido. Null mientras el usuario no elija uno. */
   language: AppLanguage | null;
+  /**
+   * false = desactivado por un administrador (baja lógica). No puede entrar
+   * (ban en Auth) y RLS le niega todo dato salvo su propio perfil.
+   */
+  active: boolean;
   created_at: string;
 }
 

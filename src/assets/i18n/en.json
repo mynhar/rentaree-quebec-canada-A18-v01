@@ -87,7 +87,8 @@
       "invalidCredentials": "Incorrect email or password.",
       "alreadyRegistered": "That email is already registered. Sign in instead.",
       "emailNotConfirmed": "Confirm your email before signing in.",
-      "weakPassword": "The password does not meet the requirements."
+      "weakPassword": "The password does not meet the requirements.",
+      "deactivated": "This account is deactivated: you are not allowed to access the application. To have it reactivated, contact the Rentaree administration."
     }
   },
   "profile": {
@@ -237,9 +238,10 @@
     },
     "results": "{{count}} results",
     "view": {
-      "list": "List",
-      "map": "Map",
-      "label": "View"
+      "label": "View",
+      "cards": "Cards",
+      "split": "Cards + map",
+      "map": "Map"
     },
     "sort": {
       "label": "Sort",
@@ -551,7 +553,7 @@
     },
     "users": {
       "title": "Users",
-      "lead": "Change each person's access role.",
+      "lead": "View, add and edit accounts, their role and their access.",
       "name": "Name",
       "email": "Email",
       "phone": "Phone",
@@ -560,7 +562,18 @@
       "search": "Search for a person",
       "you": "You",
       "selfNote": "Your own role can't be changed here.",
-      "noMatch": "Nobody matches the search."
+      "noMatch": "Nobody matches the search.",
+      "new": "New user",
+      "status": "Status",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "filter": "Filter by status",
+      "filterAll": "All",
+      "filterActive": "Active",
+      "filterInactive": "Deactivated",
+      "open": "View profile",
+      "openFor": "View profile of {{name}}",
+      "actions": "Actions"
     },
     "errors": {
       "load": "The data could not be loaded.",
@@ -571,7 +584,11 @@
     "saved": {
       "assign": "Scanner updated.",
       "schedule": "Visit scheduled.",
-      "role": "Role updated."
+      "role": "Role updated.",
+      "created": "User created. Pass on their temporary password.",
+      "updated": "Profile updated.",
+      "deactivated": "Account deactivated: this person can no longer sign in.",
+      "activated": "Account reactivated."
     },
     "eyebrow": "Management",
     "lead": "Assign scanners, schedule visits and manage access.",
@@ -595,6 +612,41 @@
         "past": "The date can't be in the past."
       },
       "dateHint": "YYYY-MM-DD"
+    },
+    "user": {
+      "titleNew": "New user",
+      "titleEdit": "Edit user",
+      "titleView": "User profile",
+      "language": "Preferred language",
+      "languageNone": "Not set",
+      "emailHint": "This is their sign-in identifier.",
+      "password": "Temporary password",
+      "passwordNew": "New password",
+      "passwordHint": "At least 8 characters. Pass it on to the person through a secure channel.",
+      "passwordKeep": "Leave blank to keep the current password.",
+      "generate": "Generate",
+      "copy": "Copy",
+      "copied": "Password copied.",
+      "memberSince": "Member since",
+      "edit": "Edit",
+      "create": "Create user",
+      "save": "Save",
+      "deactivate": "Deactivate account",
+      "activate": "Reactivate account",
+      "confirmDeactivate": "Deactivate {{name}}'s account? They will no longer be able to sign in. Their data is kept and the account can be reactivated.",
+      "confirmActivate": "Reactivate {{name}}'s account? They will be able to sign in again.",
+      "selfNote": "This is your account: your role and access are not changed here.",
+      "errors": {
+        "emailExists": "This email is already used by another account.",
+        "weakPassword": "The password is too weak: at least 8 characters.",
+        "forbidden": "Your session does not allow managing users. Sign in again.",
+        "selfRole": "You cannot change your own role.",
+        "selfDeactivate": "You cannot deactivate your own account.",
+        "invalid": "Some of the data is invalid. Check the fields.",
+        "notFound": "This user no longer exists.",
+        "save": "Could not save the user.",
+        "status": "Could not change this user's access."
+      }
     }
   },
   "brand": {

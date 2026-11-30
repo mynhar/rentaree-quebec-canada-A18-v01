@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   FormBuilder,
@@ -214,6 +214,20 @@ export class AuthComponent {
   /** Mensaje crudo de Supabase cuando no hay clave para él. */
   readonly errorText = signal<string | null>(null);
 
+  constructor() {
+    // Una cuenta desactivada que AuthService acaba de rechazar (al entrar, al
+    // volver de Google o con la app abierta) llega aquí con su motivo.
+    effect(
+      () => {
+        if (this.auth.cuentaDesactivada()) {
+          this.errorText.set(null);
+          this.errorKey.set('auth.errors.deactivated');
+        }
+      },
+      { allowSignalWrites: true },
+    );
+  }
+
   readonly loginForm: FormGroup = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
@@ -240,8 +254,18 @@ export class AuthComponent {
     }
     await this.run(async () => {
       const { email, password } = this.loginForm.getRawValue();
-      const { error } = await this.auth.signInWithEmail(email, password);
-      if (error) return this.showError(error.message);
+      const { data, error } = await this.auth.signInWithEmail(email, password);
+      if (error) {
+        // El ban de Auth: la contraseña es correcta, pero la cuenta está desactivada.
+        if (error.code === 'user_banned' || /banned/i.test(error.message)) {
+          this.errorKey.set('auth.errors.deactivated');
+          return;
+        }
+        return this.showError(error.message);
+      }
+      // Segunda capa: un perfil inactivo cuyo ban faltara también se rechaza.
+      await this.auth.loadProfile(data.user.id);
+      if (this.auth.cuentaDesactivada()) return;
       await this.router.navigate(['/mapa']);
     });
   }
@@ -295,6 +319,7 @@ export class AuthComponent {
   }
 
   private clearMessages(): void {
+    this.auth.cuentaDesactivada.set(false);
     this.errorKey.set(null);
     this.errorText.set(null);
     this.noticeKey.set(null);

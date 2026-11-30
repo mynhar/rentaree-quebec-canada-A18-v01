@@ -22,7 +22,9 @@ configured, so the compiler is the only automated check; the production build al
 
 ## Architecture
 
-Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. There is no custom backend — the browser talks to Supabase directly via `@supabase/supabase-js`.
+Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. The browser talks to Supabase
+directly via `@supabase/supabase-js`. The only server code is one Edge Function, `admin-usuarios` (see the Supabase
+section), for the user administration that needs the `service_role` key.
 
 **Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
@@ -39,7 +41,7 @@ OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's r
 - [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`.
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
-**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (roles, scanner assignment, `schedule-dialog`).
+**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`).
 
 **Map and geocoding are deliberately key-free**, and each choice carries a constraint:
 - Two maps use **maplibre-gl**: the listing's [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) and the Carte vivante's [live-map.component.ts](src/app/features/live-map/live-map.component.ts).
@@ -55,6 +57,12 @@ OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's r
 - Properties with null `latitude`/`longitude` simply have no pin; `DEFAULT_MAP_CENTER` (Montréal) is the fallback center.
 
 **Auth flow specifics:** email/password sign-up passes `first_name`/`last_name`/`phone` as user metadata; Google OAuth users have no phone, so `needsProfileCompletion` gates them into [complete-profile.component.ts](src/app/features/auth/complete-profile.component.ts) before they can publish. A `profiles` table row is expected to exist per auth user (created by a DB trigger, loaded by `loadProfile`).
+A **deactivated** account is turned away with `auth.errors.deactivated`, whichever way it arrives:
+- Password sign-in fails with the Auth error code `user_banned` ([auth.component.ts](src/app/features/auth/auth.component.ts)).
+- Google sends it back with `error_code=user_banned` in the URL, which `AuthService` reads on start.
+- A session that still exists (token alive, or ban missing) is caught by `loadProfile()`: when `profile.active`
+  is false it signs out with `scope: 'local'` and sets the `cuentaDesactivada` signal, which the auth screen shows.
+  `loadProfile()` runs on sign-in, on every auth event, and again when the tab becomes visible (at most once a minute).
 
 ## Business rules (do not break)
 
@@ -68,6 +76,18 @@ OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's r
   save, `ALLOWED` in [safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts) gates the iframe. Angular blocks
   external iframe `[src]` by design — do not blanket-bypass it.
 - Roles: **Cliente** (default on sign-up) → **Escáner** → **Administrador**.
+- **Users are deactivated, never deleted.** "Deleting" a user means deactivating it, which has two layers that
+  move together, both written by the `admin-usuarios` Edge Function:
+  - an Auth ban (`ban_duration`), which blocks sign-in and token refresh;
+  - `profiles.active = false`, which **restrictive** RLS policies (`*_solo_activos`, `profiles_activos_*`) AND
+    onto every table and `storage.objects`, so a still-valid token reads nothing. `public.is_active()` backs them.
+  - An inactive user can still read their own `profiles` row: that is how the app learns why it was refused.
+  - Deactivation writes the profile first and then the ban; reactivation lifts the ban first. Either way a
+    half-done call leaves the user locked out, not let in.
+  - The `protect_role_change` trigger guards `active` like `role`: only an admin may change it, never on their
+    own row. It also refuses any change to `profiles.email` from the API, because the sign-in email lives in
+    Auth and only the Edge Function updates both.
+  - An admin can't change their own role or deactivate themselves (UI, Edge Function and trigger all refuse).
 - Room dimensions come from the 3D scan and are entered by the Escáner; the total area is written back
   to `properties.area`. It is **derived, never typed in** — `ScanService.saveDimensions()` recomputes it
   as the sum of the rooms (in `m2`).
@@ -335,6 +355,20 @@ Realtime publication (`supabase_realtime`): `properties`, `property_media`, `sca
 because Realtime filters each subscriber's events with it.
 Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
 
+**Edge Function `admin-usuarios`** ([supabase/functions/admin-usuarios/index.ts](supabase/functions/admin-usuarios/index.ts)).
+Creating a user, changing their sign-in email or password, and banning need the `service_role` key, which must
+never reach the browser, so they run here. Angular calls it only through
+[usuarios.service.ts](src/app/features/admin/usuarios.service.ts) (`crear`/`actualizar`/`desactivar`/`activar`).
+- **The repo is the source of truth.** Deploy it with the Supabase MCP `deploy_edge_function` tool, with
+  `verify_jwt: true`. `tsconfig.json` excludes `supabase/functions` (it is Deno code).
+- **It trusts nothing from the client.** It validates the JWT against Auth and requires the caller to be an
+  *active* `administrador`. It validates every field, and refuses an admin's own role change or deactivation.
+- **New users** get `email_confirm: true` and a temporary password the admin passes on. The dialog generates one.
+  There is no "forgot password" flow; an admin sets a new password from the user's profile.
+- **Errors come back as `{ error: code, message }`.** `UsuariosService` turns them into `ErrorAdmin`, and
+  `user-dialog` maps the code to an `admin.user.errors.*` key. Auth's own codes (`email_exists`,
+  `weak_password`) pass through unchanged.
+
 ## Roadmap
 
 The three features that were specced in `prompts-claude-code.md` are all shipped (that file was deleted
@@ -364,9 +398,20 @@ screen became:
 - **Landing:** own CSS grid, bento "what a listing includes", reveal on scroll.
 - **Auth:** Material forms with per-field errors.
 - **Listing (`quebec-city`):**
-  - A dense toolbar: search, filter chips, sort, list/map toggle.
+  - A dense toolbar: search, filter chips, sort, and a three-way view toggle.
   - Filters open in a bottom sheet on mobile.
-  - Split list + map from 1024px, and a floating preview card in map-only mode.
+  - **Three views:**
+    - **cards** (default): a card grid, no map;
+    - **cards + map** (split): side by side from 1024px; below that, the map on top (42%) and compact cards
+      underneath;
+    - **map only**: a floating preview card for the tapped pin.
+  - **The view lives in the URL** (`?vista=dividida|mapa`, bound through `withComponentInputBinding`).
+    `setMode()` changes it with `replaceUrl`, so Back from a detail page restores the view without stepping
+    through every toggle. A fresh visit always opens on cards.
+  - The map is created only in the views that show it (`@if`). Switching between split and map-only keeps the
+    same MapLibre instance, which resizes with its container.
+  - The toggle shows text from 1600px; below that it shows icons, with the text kept for screen readers and in
+    a tooltip. At 1440px the labels pushed the quick filters out of view.
 - **Detail:**
   - `mat-tab-group` viewer: photos, 3D tour, floor model, plan.
   - KPI strip and a measured-rooms `mat-table`; tapping a room focuses it in the model.
@@ -381,5 +426,12 @@ screen became:
   - A KPI strip, and `mat-tab-group` with `mat-table` (sticky first column; stacked cards on mobile).
   - Per-row `mat-select`s that save instantly, with the self-role locked.
   - A schedule dialog with a datepicker and 30-minute time slots.
+  - **User management (2026-11-29):**
+    - The users tab has a "Nouvel utilisateur" button, a search field and an Actifs/Désactivés filter.
+    - Each row shows a status chip and a "Voir la fiche" button that opens `user-dialog`.
+    - The dialog has three modes: view, edit and create. Deactivating or reactivating asks for an inline
+      confirmation that takes focus.
+    - Errors stay in the dialog's persistent `role=alert`. Success closes the dialog and shows a snackbar.
+    - Inactive scanners stay in the assignment select as disabled options, because they may still hold visits.
 - **Carte vivante (2026-11-29):** a new post-login landing at `/mapa` (see the visual system). The header gained
   its "Carte vivante" link.

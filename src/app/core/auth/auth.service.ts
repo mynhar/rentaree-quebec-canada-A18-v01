@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Session } from '@supabase/supabase-js';
 import { SupabaseService } from '../supabase/supabase.service';
 import { LanguageService } from '../i18n/language.service';
@@ -12,15 +13,37 @@ export interface SignUpData {
   phone: string;
 }
 
+/** Intervalo mínimo entre comprobaciones del perfil al volver a la pestaña. */
+const COMPROBAR_CADA = 60_000;
+
+/**
+ * Google devuelve a un usuario baneado a la app con el error en la URL
+ * (error_code=user_banned, en la query o en el hash según el flujo).
+ */
+function vieneDeCuentaBaneada(): boolean {
+  if (typeof location === 'undefined') return false;
+  const q = new URLSearchParams(location.search);
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const v = (k: string) => `${q.get(k) ?? ''} ${h.get(k) ?? ''}`;
+  return v('error_code').includes('user_banned') || /banned/i.test(v('error_description'));
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly sb = inject(SupabaseService).client;
   private readonly language = inject(LanguageService);
+  private readonly router = inject(Router);
 
   // Estado reactivo
   readonly session = signal<Session | null>(null);
   readonly profile = signal<Profile | null>(null);
   readonly loading = signal(true);
+  /**
+   * True cuando se acaba de rechazar una cuenta desactivada: la pantalla de
+   * acceso lo explica en lugar de un error genérico.
+   */
+  readonly cuentaDesactivada = signal(vieneDeCuentaBaneada());
+  private ultimaComprobacion = 0;
 
   readonly isAuthenticated = computed(() => this.session() !== null);
   readonly role = computed<UserRole | null>(() => this.profile()?.role ?? null);
@@ -45,6 +68,16 @@ export class AuthService {
         this.profile.set(null);
       }
     });
+
+    // Un usuario desactivado con la app abierta conserva su token hasta una
+    // hora (RLS ya le niega los datos). Al volver a la pestaña se revisa su
+    // perfil para sacarlo con el mensaje en vez de dejarlo ante pantallas vacías.
+    document.addEventListener('visibilitychange', () => {
+      const uid = this.session()?.user?.id;
+      if (document.visibilityState !== 'visible' || !uid) return;
+      if (Date.now() - this.ultimaComprobacion < COMPROBAR_CADA) return;
+      void this.loadProfile(uid);
+    });
   }
 
   /** Los guards esperan esta promesa antes de decidir. */
@@ -62,6 +95,7 @@ export class AuthService {
   }
 
   async loadProfile(userId: string): Promise<void> {
+    this.ultimaComprobacion = Date.now();
     const { data, error } = await this.sb
       .from('profiles')
       .select('*')
@@ -69,6 +103,11 @@ export class AuthService {
       .single();
     if (!error && data) {
       const profile = data as Profile;
+      // RLS deja leer el propio perfil aunque esté inactivo, justo para esto.
+      if (profile.active === false) {
+        await this.expulsar();
+        return;
+      }
       this.profile.set(profile);
       // El idioma guardado del usuario manda sobre el del navegador.
       this.language.applyFromProfile(profile.language);
@@ -105,6 +144,22 @@ export class AuthService {
     await this.sb.auth.signOut();
     this.profile.set(null);
     this.session.set(null);
+  }
+
+  /**
+   * Cierra la sesión de una cuenta desactivada. Ámbito local: la sesión del
+   * servidor puede estar ya revocada por el ban, y el cierre global fallaría
+   * dejando el token guardado en el navegador.
+   */
+  private async expulsar(): Promise<void> {
+    this.cuentaDesactivada.set(true);
+    this.profile.set(null);
+    this.session.set(null);
+    await this.sb.auth.signOut({ scope: 'local' });
+    // En la navegación inicial decide el guard; después hay que llevarlo a /auth.
+    if (this.router.navigated && !this.router.url.startsWith('/auth')) {
+      void this.router.navigateByUrl('/auth');
+    }
   }
 
   /** Completa el teléfono tras el primer login con Google. */
