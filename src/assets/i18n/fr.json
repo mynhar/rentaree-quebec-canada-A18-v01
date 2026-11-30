@@ -116,7 +116,10 @@
         "size": "L'image dépasse 15 Mo. Choisissez-en une plus légère.",
         "read": "Impossible de lire cette image. Essayez-en une autre.",
         "save": "La photo n'a pas pu être enregistrée. Veuillez réessayer."
-      }
+      },
+      "useGoogle": "Revenir à la photo Google",
+      "googleRestored": "Photo de votre compte Google rétablie.",
+      "fromGoogle": "Photo de votre compte Google, que vous pouvez remplacer par la vôtre."
     },
     "info": {
       "title": "Coordonnées",

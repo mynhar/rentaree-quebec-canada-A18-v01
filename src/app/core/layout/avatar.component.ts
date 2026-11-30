@@ -3,10 +3,11 @@ import { Profile } from '../models/database.types';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /** Lo mínimo de un perfil que hace falta para dibujar su avatar. */
-export type PerfilAvatar = Pick<Profile, 'first_name' | 'last_name' | 'avatar_path'>;
+export type PerfilAvatar = Pick<Profile, 'first_name' | 'last_name' | 'avatar_path' | 'provider_avatar_url'>;
 
 /**
- * Foto de perfil en un círculo o, sin foto, las iniciales sobre espresso.
+ * Foto de perfil en un círculo. Orden: la foto propia (bucket avatars), la de la
+ * cuenta de Google, y sin ninguna, las iniciales sobre espresso.
  *
  * Es decorativo (aria-hidden): quien lo coloca pone siempre el nombre al lado en
  * texto. Si la imagen no carga (archivo borrado, red), vuelve a las iniciales.
@@ -22,7 +23,7 @@ export type PerfilAvatar = Pick<Profile, 'first_name' | 'last_name' | 'avatar_pa
   },
   template: `
     @if (url() && !fallo()) {
-      <img [src]="url()" alt="" decoding="async" (error)="fallo.set(true)" />
+      <img [src]="url()" alt="" decoding="async" referrerpolicy="no-referrer" (error)="fallo.set(true)" />
     } @else {
       {{ iniciales() }}
     }
@@ -48,8 +49,10 @@ export class AvatarComponent {
   readonly fallo = signal(false);
 
   readonly url = computed(() => {
-    const ruta = this.perfil()?.avatar_path;
-    return ruta ? this.sb.storage.from('avatars').getPublicUrl(ruta).data.publicUrl : null;
+    const p = this.perfil();
+    if (p?.avatar_path) return this.sb.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl;
+    if (p?.provider_avatar_url) return fotoGoogle(p.provider_avatar_url, this.size());
+    return null;
   });
 
   readonly iniciales = computed(() => {
@@ -65,4 +68,13 @@ export class AvatarComponent {
       this.fallo.set(false);
     }, { allowSignalWrites: true });
   }
+}
+
+/**
+ * Google sirve la foto al tamaño pedido en el sufijo (=s96-c: 96 px, recortada).
+ * Se pide al doble del diámetro para pantallas retina, con un máximo de 512.
+ */
+function fotoGoogle(url: string, diametro: number): string {
+  const px = Math.min(512, Math.ceil(diametro * 2));
+  return /=s\d+(-c)?$/.test(url) ? url.replace(/=s\d+(-c)?$/, `=s${px}-c`) : url;
 }

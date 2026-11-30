@@ -30,8 +30,9 @@ section), for the user administration that needs the `service_role` key.
 
 There is no app shell: the authenticated nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each post-login screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new authenticated screen must add `AppHeaderComponent` to its `imports`.
 Its account menu (the avatar button, also shown on mobile) leads to `/perfil`.
-[avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo, or their
-initials when there is none; the header, `/perfil` and the admin's `user-dialog` all use it. It is decorative
+[avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo; the header,
+`/perfil` and the admin's `user-dialog` all use it. The order is: their own photo (`avatar_path`), then their
+Google photo (`provider_avatar_url`), then their initials. It is decorative
 (`aria-hidden`), so whoever places it shows the name next to it in text.
 
 **Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
@@ -98,7 +99,8 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
     half-done call leaves the user locked out, not let in.
   - The `protect_role_change` trigger guards `active` like `role`: only an admin may change it, never on their
     own row. It also refuses any change to `profiles.email` from the API, because the sign-in email lives in
-    Auth and only the Edge Function updates both.
+    Auth and only the Edge Function updates both. Likewise it refuses any change to `provider_avatar_url`: only
+    the Google sign-in trigger writes that column.
   - An admin can't change their own role or deactivate themselves (UI, Edge Function and trigger all refuse).
 - Room dimensions come from the 3D scan and are entered by the Escáner; the total area is written back
   to `properties.area`. It is **derived, never typed in** — `ScanService.saveDimensions()` recomputes it
@@ -378,8 +380,9 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
     name**, so a new helper calls `private.x()` with the schema written out.
   - The `SECURITY DEFINER` ones have to stay that way. `is_admin()` reads `profiles`, whose own policy calls
     `is_admin()`, so with invoker rights the check would recurse forever.
-- **Trigger functions** (`generate_expediente`, `handle_new_user`, `protect_role_change`, `set_updated_at`)
-  have EXECUTE revoked from `anon`/`authenticated`. PostgreSQL doesn't check EXECUTE when a trigger fires.
+- **Trigger functions** (`generate_expediente`, `handle_new_user`, `protect_role_change`, `set_updated_at`, and
+  `private.sincronizar_foto_google`) have EXECUTE revoked from `anon`/`authenticated`. PostgreSQL doesn't check
+  EXECUTE when a trigger fires.
 - **A new function in `public`** gets EXECUTE for `anon` and `authenticated` by default. Revoke it unless the
   app really calls it by RPC; the app calls none today.
 - **`expediente_counters`** has no table grants for `anon`/`authenticated` and a deny-all policy. Only the
@@ -418,6 +421,16 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   - A new photo gets a new name; the profile is updated, and only then is the old file removed. If the profile
     update fails, the new file is removed instead. Unique names also mean the browser cache never shows a
     stale photo.
+- **A Google account shows its Google photo** until the user uploads their own (migration `avatar_google`).
+  - The `on_identity_foto_google` trigger on `auth.identities` runs `private.sincronizar_foto_google()`. It copies
+    `identity_data.avatar_url` into `profiles.provider_avatar_url` when the identity is created and each time Auth
+    refreshes it at sign-in, so the photo follows the Google account.
+  - The source is `auth.identities`, never `raw_user_meta_data`. The user can rewrite the latter with
+    `auth.updateUser({ data })`; Google writes the former.
+  - The `profiles_provider_avatar_url_google` check constraint accepts only `https://lhN.googleusercontent.com/`
+    URLs. The trigger stores null for anything else, and it catches its own errors, so it can never break a sign-in.
+  - Removing one's own photo brings the Google photo back ("Revenir à la photo Google").
+  - `app-avatar` asks Google for twice the displayed size (the `=sNN-c` suffix), with `referrerpolicy=no-referrer`.
 
 **Edge Function `admin-usuarios`** ([supabase/functions/admin-usuarios/index.ts](supabase/functions/admin-usuarios/index.ts)).
 Creating a user, changing their sign-in email or password, and banning need the `service_role` key, which must
@@ -505,6 +518,7 @@ screen became:
     to contact the administration), and the member-since date.
   - **Photo.** It saves as soon as a file is chosen, so success and failure are announced with a snackbar.
     Focus returns to the photo button, because the pressed one is disabled or removed meanwhile.
+    A Google account starts with its Google photo, and a note says where it comes from.
   - **Coordonnées** and **Mot de passe** are forms with their own button. Their errors stay in a persistent
     `role=alert`, and success shows a snackbar.
   - **Préférences** holds the language select, applied at once.

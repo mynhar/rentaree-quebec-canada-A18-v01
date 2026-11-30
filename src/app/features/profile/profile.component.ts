@@ -97,11 +97,12 @@ function repiteNueva(c: AbstractControl): ValidationErrors | null {
                 <button #btnFoto mat-stroked-button type="button" [disabled]="!!fotoOcupada()" (click)="archivo.click()">
                   <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
                   {{ fotoOcupada() === 'subir' ? t('profile.photo.uploading')
-                     : t(p.avatar_path ? 'profile.photo.change' : 'profile.photo.add') }}
+                     : t(p.avatar_path || p.provider_avatar_url ? 'profile.photo.change' : 'profile.photo.add') }}
                 </button>
                 @if (p.avatar_path) {
                   <button mat-button type="button" [disabled]="!!fotoOcupada()" (click)="quitarFoto()">
-                    {{ fotoOcupada() === 'quitar' ? t('profile.photo.removing') : t('profile.photo.remove') }}
+                    {{ fotoOcupada() === 'quitar' ? t('profile.photo.removing')
+                       : t(p.provider_avatar_url ? 'profile.photo.useGoogle' : 'profile.photo.remove') }}
                   </button>
                 }
               </div>
@@ -109,7 +110,10 @@ function repiteNueva(c: AbstractControl): ValidationErrors | null {
                 <mat-progress-bar mode="indeterminate" class="foto__bar"
                   [attr.aria-label]="t(fotoOcupada() === 'subir' ? 'profile.photo.uploading' : 'profile.photo.removing')" />
               }
-              <p class="note">{{ t('profile.photo.hint') }}</p>
+              <p class="note">
+                @if (!p.avatar_path && p.provider_avatar_url) { {{ t('profile.photo.fromGoogle') }} }
+                {{ t('profile.photo.hint') }}
+              </p>
 
               <dl class="dl">
                 <div><dt>{{ t('profile.info.email') }}</dt><dd>{{ p.email }}</dd></div>
@@ -365,11 +369,13 @@ export class ProfileComponent {
     }
   }
 
+  /** Quita la foto propia: vuelve la de Google si la hay, si no las iniciales. */
   async quitarFoto(): Promise<void> {
+    const vuelveGoogle = !!this.auth.profile()?.provider_avatar_url;
     this.fotoOcupada.set('quitar');
     try {
       await this.perfil.quitarFoto();
-      this.acuse('profile.photo.removed');
+      this.acuse(vuelveGoogle ? 'profile.photo.googleRestored' : 'profile.photo.removed');
     } catch (e) {
       this.falloFoto(e, 'profile.photo.errors.save');
     } finally {

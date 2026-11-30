@@ -116,7 +116,10 @@
         "size": "The image is larger than 15 MB. Choose a lighter one.",
         "read": "This image can't be read. Try another one.",
         "save": "The photo couldn't be saved. Please try again."
-      }
+      },
+      "useGoogle": "Use my Google photo",
+      "googleRestored": "Your Google account photo is back.",
+      "fromGoogle": "Your Google account photo, which you can replace with your own."
     },
     "info": {
       "title": "Contact details",

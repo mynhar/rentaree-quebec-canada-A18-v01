@@ -43,6 +43,12 @@ export interface Profile {
    * (lo exige una restricción de la tabla). Null = se muestran las iniciales.
    */
   avatar_path: string | null;
+  /**
+   * Foto de la cuenta de Google (https://lhN.googleusercontent.com/…). La copia
+   * un trigger desde auth.identities en cada inicio de sesión con Google; la API
+   * no puede escribirla. Se muestra cuando no hay foto propia (avatar_path).
+   */
+  provider_avatar_url: string | null;
   created_at: string;
 }
 

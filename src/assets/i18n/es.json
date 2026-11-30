@@ -116,7 +116,10 @@
         "size": "La imagen pesa más de 15 MB. Elige una más ligera.",
         "read": "No se puede leer esta imagen. Prueba con otra.",
         "save": "No se pudo guardar la foto. Inténtalo de nuevo."
-      }
+      },
+      "useGoogle": "Volver a la foto de Google",
+      "googleRestored": "Se restableció la foto de tu cuenta de Google.",
+      "fromGoogle": "Foto de tu cuenta de Google, que puedes reemplazar por la tuya."
     },
     "info": {
       "title": "Datos de contacto",
