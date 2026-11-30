@@ -80,7 +80,7 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   move together, both written by the `admin-usuarios` Edge Function:
   - an Auth ban (`ban_duration`), which blocks sign-in and token refresh;
   - `profiles.active = false`, which **restrictive** RLS policies (`*_solo_activos`, `profiles_activos_*`) AND
-    onto every table and `storage.objects`, so a still-valid token reads nothing. `public.is_active()` backs them.
+    onto every table and `storage.objects`, so a still-valid token reads nothing. `private.is_active()` backs them.
   - An inactive user can still read their own `profiles` row: that is how the app learns why it was refused.
   - Deactivation writes the profile first and then the ban; reactivation lifts the ban first. Either way a
     half-done call leaves the user locked out, not let in.
@@ -355,11 +355,33 @@ Realtime publication (`supabase_realtime`): `properties`, `property_media`, `sca
 because Realtime filters each subscriber's events with it.
 Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
 
+**Functions and the API surface** (migrations `seguridad_funciones_trigger`, `expediente_counters_sin_acceso`,
+`funciones_rls_privadas` and `pg_trgm_a_extensions`). PostgREST publishes every function in `public` at
+`/rest/v1/rpc/<name>` for whoever holds EXECUTE, so:
+- **RLS helpers live in the `private` schema**, which the API doesn't expose: `private.is_admin()`,
+  `is_active()`, `has_role()`, `can_edit_property()`, `can_view_property()` and `can_edit_property_path()`.
+  `authenticated` keeps USAGE and EXECUTE, because RLS, Realtime and Storage evaluate the policies with that
+  role. `anon` has neither: no policy targets it.
+  - Policies reference a function by OID, so they survive a schema move. **Function bodies reference it by
+    name**, so a new helper calls `private.x()` with the schema written out.
+  - The `SECURITY DEFINER` ones have to stay that way. `is_admin()` reads `profiles`, whose own policy calls
+    `is_admin()`, so with invoker rights the check would recurse forever.
+- **Trigger functions** (`generate_expediente`, `handle_new_user`, `protect_role_change`, `set_updated_at`)
+  have EXECUTE revoked from `anon`/`authenticated`. PostgreSQL doesn't check EXECUTE when a trigger fires.
+- **A new function in `public`** gets EXECUTE for `anon` and `authenticated` by default. Revoke it unless the
+  app really calls it by RPC; the app calls none today.
+- **`expediente_counters`** has no table grants for `anon`/`authenticated` and a deny-all policy. Only the
+  `generate_expediente` trigger touches it, running as the table owner.
+- **`pg_trgm`** lives in `extensions`, which is on the database `search_path`. The `idx_properties_*_trgm`
+  GIN indexes behind the listing's `ilike` search are unaffected.
+- **The remaining advisor warning is leaked-password protection** (HaveIBeenPwned). It is an Auth setting
+  that only exists on the Pro plan and above.
+
 **Storage** (migrations `storage_por_propiedad` and `storage_limites_buckets`):
 - **Every file lives under its property:** `<bucket>/<property id>/<file>`. That first folder is what
   authorizes. A new upload path must keep that shape, or the policies will refuse it.
 - **Writing follows the property.** Uploading, overwriting and deleting are allowed only to whoever can edit
-  the property: its owner, its assigned scanner, or an admin. `public.can_edit_property_path(name)` checks
+  the property: its owner, its assigned scanner, or an admin. `private.can_edit_property_path(name)` checks
   this by wrapping `can_edit_property()`. A path that doesn't start with a uuid is refused.
 - **Admins** may also view and delete orphaned files, whose property no longer exists.
 - **The SELECT policy is required for `remove()`.** Storage needs SELECT as well as DELETE to delete, and
