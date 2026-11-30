@@ -355,6 +355,25 @@ Realtime publication (`supabase_realtime`): `properties`, `property_media`, `sca
 because Realtime filters each subscriber's events with it.
 Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
 
+**Storage** (migrations `storage_por_propiedad` and `storage_limites_buckets`):
+- **Every file lives under its property:** `<bucket>/<property id>/<file>`. That first folder is what
+  authorizes. A new upload path must keep that shape, or the policies will refuse it.
+- **Writing follows the property.** Uploading, overwriting and deleting are allowed only to whoever can edit
+  the property: its owner, its assigned scanner, or an admin. `public.can_edit_property_path(name)` checks
+  this by wrapping `can_edit_property()`. A path that doesn't start with a uuid is refused.
+- **Admins** may also view and delete orphaned files, whose property no longer exists.
+- **The SELECT policy is required for `remove()`.** Storage needs SELECT as well as DELETE to delete, and
+  without it `remove()` silently deletes nothing. That is how two orphans were left in `property-photos`.
+  Public reads (`getPublicUrl`) bypass RLS, because the buckets are public.
+- **The policy names are historical.** The policies kept their `storage_*_auth` names because the MCP role
+  (`postgres`) may create and alter policies on `storage.objects` but can't rename them: it doesn't own the
+  table. The SELECT policy is `storage_select_editor`.
+- **Bucket limits** mirror `constants.ts`:
+  - `property-photos`: JPEG, PNG or WebP, up to 8 MB;
+  - `property-videos`: MP4, WebM or MOV;
+  - `floor-plans`: images or PDF.
+  There is no SVG or HTML, because a public bucket would serve it as is. Change both sides together.
+
 **Edge Function `admin-usuarios`** ([supabase/functions/admin-usuarios/index.ts](supabase/functions/admin-usuarios/index.ts)).
 Creating a user, changing their sign-in email or password, and banning need the `service_role` key, which must
 never reach the browser, so they run here. Angular calls it only through
