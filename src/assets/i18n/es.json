@@ -650,7 +650,9 @@
       "created": "Usuario creado. Hágale llegar su contraseña temporal.",
       "updated": "Ficha actualizada.",
       "deactivated": "Cuenta desactivada: la persona ya no puede ingresar.",
-      "activated": "Cuenta reactivada."
+      "activated": "Cuenta reactivada.",
+      "createdNoPhoto": "Usuario creado: hágale llegar su contraseña temporal. No se pudo guardar su foto; inténtelo de nuevo desde su ficha.",
+      "updatedNoPhoto": "Ficha actualizada, pero no se pudo guardar la foto. Inténtelo de nuevo."
     },
     "eyebrow": "Gestión",
     "lead": "Asigna escáneres, agenda visitas y gestiona los accesos.",
@@ -708,6 +710,17 @@
         "notFound": "Este usuario ya no existe.",
         "save": "No se pudo guardar el usuario.",
         "status": "No se pudo cambiar el acceso de este usuario."
+      },
+      "photo": {
+        "label": "Foto de perfil",
+        "hint": "JPEG, PNG o WebP, recortada en cuadrado. Se guarda con la ficha.",
+        "fromGoogle": "Foto de su cuenta de Google. Puede reemplazarla.",
+        "useGoogle": "Volver a la foto de Google",
+        "undo": "Deshacer este cambio",
+        "reading": "Preparando la foto…",
+        "pending": "Nueva foto elegida: se guardará con la ficha.",
+        "pendingRemove": "La foto se quitará al guardar la ficha.",
+        "pendingGoogle": "La foto de Google volverá al guardar la ficha."
       }
     }
   },

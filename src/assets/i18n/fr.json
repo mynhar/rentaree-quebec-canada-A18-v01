@@ -650,7 +650,9 @@
       "created": "Utilisateur créé. Transmettez-lui son mot de passe temporaire.",
       "updated": "Fiche mise à jour.",
       "deactivated": "Compte désactivé : la personne ne peut plus se connecter.",
-      "activated": "Compte réactivé."
+      "activated": "Compte réactivé.",
+      "createdNoPhoto": "Utilisateur créé : transmettez-lui son mot de passe temporaire. Sa photo n'a pas pu être enregistrée ; réessayez depuis sa fiche.",
+      "updatedNoPhoto": "Fiche mise à jour, mais la photo n'a pas pu être enregistrée. Veuillez réessayer."
     },
     "eyebrow": "Gestion",
     "lead": "Assignez les techniciens, planifiez les visites et gérez les accès.",
@@ -708,6 +710,17 @@
         "notFound": "Cet utilisateur n'existe plus.",
         "save": "Impossible d'enregistrer l'utilisateur.",
         "status": "Impossible de modifier l'accès de cet utilisateur."
+      },
+      "photo": {
+        "label": "Photo de profil",
+        "hint": "JPEG, PNG ou WebP, recadrée en carré. Elle est enregistrée avec la fiche.",
+        "fromGoogle": "Photo de son compte Google. Vous pouvez la remplacer.",
+        "useGoogle": "Revenir à la photo Google",
+        "undo": "Annuler ce changement",
+        "reading": "Préparation de la photo…",
+        "pending": "Nouvelle photo choisie : elle sera enregistrée avec la fiche.",
+        "pendingRemove": "La photo sera retirée à l'enregistrement de la fiche.",
+        "pendingGoogle": "La photo Google reviendra à l'enregistrement de la fiche."
       }
     }
   },

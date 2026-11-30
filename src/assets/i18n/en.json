@@ -650,7 +650,9 @@
       "created": "User created. Pass on their temporary password.",
       "updated": "Profile updated.",
       "deactivated": "Account deactivated: this person can no longer sign in.",
-      "activated": "Account reactivated."
+      "activated": "Account reactivated.",
+      "createdNoPhoto": "User created: pass on their temporary password. Their photo couldn't be saved; try again from their profile.",
+      "updatedNoPhoto": "Profile updated, but the photo couldn't be saved. Please try again."
     },
     "eyebrow": "Management",
     "lead": "Assign scanners, schedule visits and manage access.",
@@ -708,6 +710,17 @@
         "notFound": "This user no longer exists.",
         "save": "Could not save the user.",
         "status": "Could not change this user's access."
+      },
+      "photo": {
+        "label": "Profile photo",
+        "hint": "JPEG, PNG or WebP, cropped to a square. It is saved with the profile.",
+        "fromGoogle": "Photo from their Google account. You can replace it.",
+        "useGoogle": "Back to the Google photo",
+        "undo": "Undo this change",
+        "reading": "Preparing photo…",
+        "pending": "New photo chosen: it will be saved with the profile.",
+        "pendingRemove": "The photo will be removed when the profile is saved.",
+        "pendingGoogle": "The Google photo will be back when the profile is saved."
       }
     }
   },

@@ -45,10 +45,14 @@ export class AvatarComponent {
   readonly perfil = input<PerfilAvatar | null | undefined>(null);
   /** Diámetro en px. */
   readonly size = input(36);
+  /** Imagen que manda sobre la del perfil: la vista previa de una foto aún sin guardar. */
+  readonly src = input<string | null>(null);
 
   readonly fallo = signal(false);
 
   readonly url = computed(() => {
+    const previa = this.src();
+    if (previa) return previa;
     const p = this.perfil();
     if (p?.avatar_path) return this.sb.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl;
     if (p?.provider_avatar_url) return fotoGoogle(p.provider_avatar_url, this.size());

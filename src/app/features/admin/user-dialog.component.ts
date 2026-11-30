@@ -1,4 +1,5 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,8 +10,11 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { AppLanguage, Profile, UserRole } from '../../core/models/database.types';
 import { formatDate } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
-import { PHONE_PATTERN } from '../../core/config/constants';
-import { AvatarComponent } from '../../core/layout/avatar.component';
+import {
+  AVATAR_ACCEPT, AVATAR_MAX_INPUT_BYTES, AVATAR_MIME_TYPES, AVATAR_SIZE, PHONE_PATTERN,
+} from '../../core/config/constants';
+import { AvatarComponent, PerfilAvatar } from '../../core/layout/avatar.component';
+import { FotosPerfilService, recortarAvatar } from '../../core/util/fotos-perfil.service';
 import { DatosUsuario, ErrorAdmin, UsuariosService } from './usuarios.service';
 
 export type ModoUsuario = 'ver' | 'editar' | 'crear';
@@ -23,8 +27,12 @@ export interface UserDialogData {
   yo: string | null;
 }
 
-/** undefined = cerrado sin cambios. */
-export type UserDialogResult = 'creado' | 'guardado' | 'desactivado' | 'activado';
+/**
+ * undefined = cerrado sin cambios. «…SinFoto»: la cuenta quedó guardada pero la
+ * foto no; la pantalla lo avisa como error.
+ */
+export type UserDialogResult =
+  | 'creado' | 'guardado' | 'desactivado' | 'activado' | 'creadoSinFoto' | 'guardadoSinFoto';
 
 const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
 const IDIOMAS: AppLanguage[] = ['fr', 'en', 'es'];
@@ -100,6 +108,31 @@ function generarPassword(): string {
           }
         } @else {
           <form id="user-form" class="grid" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+            <!-- La foto se elige aquí y se guarda con la ficha: Cancelar la descarta. -->
+            <div class="foto full" role="group" aria-labelledby="foto-lb">
+              <app-avatar [perfil]="vistaPrevia()" [src]="nuevaUrl()" [size]="72" />
+              <div class="foto__c">
+                <p id="foto-lb" class="foto__lb">{{ t('admin.user.photo.label') }}</p>
+                <input #archivo type="file" class="sr-only" tabindex="-1" aria-hidden="true"
+                  [accept]="accept" (change)="elegida($event)" />
+                <div class="foto__acts">
+                  <button #btnFoto mat-stroked-button type="button" [disabled]="ocupado() || leyendo()" (click)="archivo.click()">
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                    {{ leyendo() ? t('admin.user.photo.reading') : t(tieneFoto() ? 'profile.photo.change' : 'profile.photo.add') }}
+                  </button>
+                  @if (cambioFoto()) {
+                    <button mat-button type="button" [disabled]="ocupado()" (click)="deshacerFoto()">{{ t('admin.user.photo.undo') }}</button>
+                  } @else if (perfil?.avatar_path) {
+                    <button mat-button type="button" [disabled]="ocupado()" (click)="quitarFoto()">
+                      {{ t(perfil?.provider_avatar_url ? 'admin.user.photo.useGoogle' : 'profile.photo.remove') }}
+                    </button>
+                  }
+                </div>
+                <!-- Existe siempre: lo que cambia se anuncia (foto elegida, foto que se quitará). -->
+                <p class="foto__n" aria-live="polite">{{ t(notaFoto()) }}</p>
+              </div>
+            </div>
+
             <mat-form-field>
               <mat-label>{{ t('auth.fields.firstName') }}</mat-label>
               <input matInput formControlName="first_name" autocomplete="off" data-foco />
@@ -221,6 +254,15 @@ function generarPassword(): string {
     .i { width: 20px; height: 20px; }
     .msg { margin-top: var(--s3); }
 
+    .foto { display: flex; align-items: center; gap: var(--s4); padding-bottom: var(--s2); }
+    .foto__c { display: grid; gap: var(--s2); min-width: 0; }
+    .foto__lb { font-weight: 600; color: var(--ink); }
+    .foto__acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+    /* En el teléfono no caben los dos: cada botón baja entero, sin partir su texto. */
+    .foto__acts button { white-space: nowrap; }
+    .foto__acts .i { width: 18px; height: 18px; margin-right: 6px; }
+    .foto__n { font-size: var(--fs-sm); color: var(--ink3); }
+
     .acc { margin-right: auto; }
     .acc--off { color: var(--terra-ink); }
 
@@ -234,12 +276,15 @@ export class UserDialogComponent {
   readonly data = inject<UserDialogData>(MAT_DIALOG_DATA);
   private readonly ref = inject(MatDialogRef<UserDialogComponent, UserDialogResult>);
   private readonly svc = inject(UsuariosService);
+  private readonly fotos = inject(FotosPerfilService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
 
   readonly roles = ROLES;
   readonly idiomas = IDIOMAS;
+  readonly accept = AVATAR_ACCEPT;
   readonly perfil = this.data.perfil;
+  private readonly btnFoto = viewChild<string, ElementRef<HTMLButtonElement>>('btnFoto', { read: ElementRef });
 
   readonly modo = signal<ModoUsuario>(this.data.modo);
   readonly ocupado = signal(false);
@@ -248,6 +293,15 @@ export class UserDialogComponent {
   readonly errorKey = signal<string | null>(null);
   readonly errorText = signal<string | null>(null);
   readonly avisoKey = signal<string | null>(null);
+
+  /** Foto elegida y aún sin guardar (JPEG ya recortado) y su URL de vista previa. */
+  readonly nueva = signal<Blob | null>(null);
+  readonly nuevaUrl = signal<string | null>(null);
+  /** La foto propia se quitará al guardar. */
+  readonly quitada = signal(false);
+  /** Recortando la imagen elegida. */
+  readonly leyendo = signal(false);
+  readonly cambioFoto = computed(() => !!this.nueva() || this.quitada());
 
   readonly esYo = computed(() => !!this.perfil && this.perfil.id === this.data.yo);
   readonly titulo = computed(() =>
@@ -265,9 +319,36 @@ export class UserDialogComponent {
     password: ['', this.data.modo === 'crear' ? [Validators.required, Validators.minLength(8)] : Validators.minLength(8)],
   });
 
+  // El avatar de muestra sigue al nombre mientras se escribe (iniciales al crear).
+  private readonly nombre = toSignal(this.form.controls.first_name.valueChanges, {
+    initialValue: this.form.controls.first_name.value,
+  });
+  private readonly apellido = toSignal(this.form.controls.last_name.valueChanges, {
+    initialValue: this.form.controls.last_name.value,
+  });
+
+  /** Lo que quedará tras guardar: la foto propia (salvo que se quite), si no la de Google, si no las iniciales. */
+  readonly vistaPrevia = computed<PerfilAvatar>(() => ({
+    first_name: this.nombre(),
+    last_name: this.apellido(),
+    avatar_path: this.quitada() ? null : (this.perfil?.avatar_path ?? null),
+    provider_avatar_url: this.perfil?.provider_avatar_url ?? null,
+  }));
+  readonly tieneFoto = computed(() => {
+    const v = this.vistaPrevia();
+    return !!this.nueva() || !!v.avatar_path || !!v.provider_avatar_url;
+  });
+  readonly notaFoto = computed(() => {
+    if (this.nueva()) return 'admin.user.photo.pending';
+    if (this.quitada()) return this.perfil?.provider_avatar_url ? 'admin.user.photo.pendingGoogle' : 'admin.user.photo.pendingRemove';
+    if (this.perfil?.provider_avatar_url && !this.perfil.avatar_path) return 'admin.user.photo.fromGoogle';
+    return 'admin.user.photo.hint';
+  });
+
   constructor() {
     // El propio rol no se cambia: un administrador degradado se quedaría fuera.
     if (this.esYo()) this.form.controls.role.disable();
+    inject(DestroyRef).onDestroy(() => this.fijarNueva(null));
   }
 
   fecha(iso: string): string {
@@ -280,14 +361,78 @@ export class UserDialogComponent {
     this.enfocar();
   }
 
-  /** Cancelar una edición vuelve a la ficha; cancelar un alta cierra. */
+  /** Cancelar una edición vuelve a la ficha; cancelar un alta cierra. La foto elegida se descarta. */
   cancelar(): void {
     if (this.modo() === 'crear' || this.data.modo === 'editar') {
       this.ref.close();
       return;
     }
     this.limpiar();
+    this.fijarNueva(null);
+    this.quitada.set(false);
     this.modo.set('ver');
+  }
+
+  // --- Foto: se prepara aquí y se guarda con la ficha ---
+
+  async elegida(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = ''; // permite volver a elegir el mismo archivo
+    if (!archivo) return;
+    this.limpiar();
+    if (!AVATAR_MIME_TYPES.includes(archivo.type)) return this.errorKey.set('profile.photo.errors.type');
+    if (archivo.size > AVATAR_MAX_INPUT_BYTES) return this.errorKey.set('profile.photo.errors.size');
+
+    this.leyendo.set(true);
+    try {
+      this.fijarNueva(await recortarAvatar(archivo, AVATAR_SIZE));
+      this.quitada.set(false);
+    } catch {
+      this.errorKey.set('profile.photo.errors.read');
+    } finally {
+      this.leyendo.set(false);
+      this.reenfocarFoto();
+    }
+  }
+
+  quitarFoto(): void {
+    this.quitada.set(true);
+    this.reenfocarFoto();
+  }
+
+  deshacerFoto(): void {
+    this.fijarNueva(null);
+    this.quitada.set(false);
+    this.reenfocarFoto();
+  }
+
+  /** Cambia la foto pendiente y libera la URL de la vista previa anterior. */
+  private fijarNueva(jpeg: Blob | null): void {
+    const previa = this.nuevaUrl();
+    if (previa) URL.revokeObjectURL(previa);
+    this.nueva.set(jpeg);
+    this.nuevaUrl.set(jpeg ? URL.createObjectURL(jpeg) : null);
+  }
+
+  /**
+   * La cuenta ya está guardada cuando se llega aquí: si la foto falla, no se
+   * deshace nada; el resultado lo dice y la pantalla avisa.
+   */
+  private async aplicarFoto(id: string): Promise<boolean> {
+    const jpeg = this.nueva();
+    try {
+      if (jpeg) await this.fotos.cambiar(id, jpeg);
+      else if (this.quitada()) await this.fotos.quitar(id);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** El botón pulsado desaparece o cambia («Annuler ce changement»): el foco vuelve al principal. */
+  private reenfocarFoto(): void {
+    afterNextRender(() => this.btnFoto()?.nativeElement.focus(), { injector: this.injector });
   }
 
   pedirConfirmacion(): void {
@@ -328,12 +473,18 @@ export class UserDialogComponent {
       language: v.language,
     };
     await this.ejecutar(async () => {
+      // Primero la cuenta (la Edge Function), después la foto, que necesita el id.
       if (this.modo() === 'crear') {
-        await this.svc.crear({ ...datos, password: v.password });
-        this.ref.close('creado');
+        const { id } = await this.svc.crear({ ...datos, password: v.password });
+        this.ref.close((await this.aplicarFoto(id)) ? 'creado' : 'creadoSinFoto');
       } else {
-        await this.svc.actualizar(this.perfil!.id, { ...datos, password: v.password || undefined });
-        this.ref.close('guardado');
+        const id = this.perfil!.id;
+        // Si solo cambia la foto, no hace falta pasar por la Edge Function.
+        // (generar() fija la contraseña sin marcar el formulario como modificado.)
+        if (this.form.dirty || v.password || !this.cambioFoto()) {
+          await this.svc.actualizar(id, { ...datos, password: v.password || undefined });
+        }
+        this.ref.close((await this.aplicarFoto(id)) ? 'guardado' : 'guardadoSinFoto');
       }
     }, 'admin.user.errors.save');
   }

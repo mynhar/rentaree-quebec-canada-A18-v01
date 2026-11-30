@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { Profile } from '../../core/models/database.types';
 import { SupabaseService } from '../../core/supabase/supabase.service';
+import { FotosPerfilService } from '../../core/util/fotos-perfil.service';
 
 export interface DatosPerfil {
   first_name: string;
@@ -22,6 +23,7 @@ export interface DatosPerfil {
 export class PerfilService {
   private readonly sb = inject(SupabaseService).client;
   private readonly auth = inject(AuthService);
+  private readonly fotos = inject(FotosPerfilService);
 
   private uid(): string {
     const id = this.auth.session()?.user?.id;
@@ -33,41 +35,14 @@ export class PerfilService {
     await this.actualizar({ ...d });
   }
 
-  /**
-   * Sube la foto nueva con un nombre único, la fija en el perfil y borra la
-   * anterior. Si el perfil no se actualiza, se borra la recién subida: ni
-   * huérfanos ni un perfil apuntando a un archivo que no existe.
-   */
+  /** Foto nueva: la sube, la fija en el perfil y borra la anterior (FotosPerfilService). */
   async cambiarFoto(jpeg: Blob): Promise<void> {
-    const id = this.uid();
-    const anterior = this.auth.profile()?.avatar_path ?? null;
-    const ruta = `${id}/${crypto.randomUUID()}.jpg`;
-    const bucket = this.sb.storage.from('avatars');
-
-    const { error } = await bucket.upload(ruta, jpeg, {
-      contentType: 'image/jpeg',
-      upsert: false,
-      // El nombre no se reutiliza nunca: puede quedarse en caché un año.
-      cacheControl: '31536000',
-    });
-    if (error) throw error;
-
-    try {
-      await this.actualizar({ avatar_path: ruta });
-    } catch (e) {
-      await bucket.remove([ruta]);
-      throw e;
-    }
-    // Silencioso: si falla, queda un archivo suelto en su carpeta, no un error visible.
-    if (anterior) await bucket.remove([anterior]);
+    this.auth.profile.set(await this.fotos.cambiar(this.uid(), jpeg));
   }
 
-  /** Vuelve a las iniciales: primero el perfil, después el archivo. */
+  /** Vuelve a la foto de Google o a las iniciales. */
   async quitarFoto(): Promise<void> {
-    const anterior = this.auth.profile()?.avatar_path ?? null;
-    if (!anterior) return;
-    await this.actualizar({ avatar_path: null });
-    await this.sb.storage.from('avatars').remove([anterior]);
+    this.auth.profile.set(await this.fotos.quitar(this.uid()));
   }
 
   /** True si la cuenta tiene contraseña propia; false si solo entra con Google. */
@@ -106,31 +81,5 @@ export class PerfilService {
       .single();
     if (error) throw error;
     this.auth.profile.set(data as Profile);
-  }
-}
-
-/**
- * Recorta la imagen a un cuadrado centrado y la reduce a `lado` px como JPEG.
- * Respeta la orientación EXIF de las fotos de móvil. El fondo de las imágenes
- * con transparencia es el crema de la carta (un JPEG no tiene alfa).
- */
-export async function recortarAvatar(archivo: File, lado: number): Promise<Blob> {
-  const bmp = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
-  try {
-    const s = Math.min(bmp.width, bmp.height);
-    const out = Math.min(lado, s);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = out;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D unavailable');
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--cream').trim() || 'white';
-    ctx.fillRect(0, 0, out, out);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, out, out);
-    return await new Promise<Blob>((ok, ko) =>
-      canvas.toBlob((b) => (b ? ok(b) : ko(new Error('JPEG encoding failed'))), 'image/jpeg', 0.86),
-    );
-  } finally {
-    bmp.close();
   }
 }

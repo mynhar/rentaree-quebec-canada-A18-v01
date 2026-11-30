@@ -28,12 +28,14 @@ type FiltroEstado = 'todos' | 'activos' | 'inactivos';
 /** Cómo se presentan los usuarios: tarjetas (por defecto) o la tabla. */
 type VistaUsuarios = 'tarjetas' | 'lista';
 
-/** Acuse de cada resultado del diálogo de usuario. */
+/** Acuse de cada resultado del diálogo de usuario. Los «…SinFoto» se avisan como error. */
 const ACUSES: Record<UserDialogResult, string> = {
   creado: 'admin.saved.created',
   guardado: 'admin.saved.updated',
   desactivado: 'admin.saved.deactivated',
   activado: 'admin.saved.activated',
+  creadoSinFoto: 'admin.saved.createdNoPhoto',
+  guardadoSinFoto: 'admin.saved.updatedNoPhoto',
 };
 
 @Component({
@@ -603,7 +605,8 @@ export class AdminComponent implements OnInit {
     });
     const res = await firstValueFrom(ref.afterClosed());
     if (!res) return;
-    this.ack(ACUSES[res]);
+    if (res === 'creadoSinFoto' || res === 'guardadoSinFoto') this.fail(null, ACUSES[res]);
+    else this.ack(ACUSES[res]);
     try {
       this.profiles.set(await this.svc.listProfiles());
       // Si el administrador editó su propia ficha, la cabecera y el idioma lo reflejan.

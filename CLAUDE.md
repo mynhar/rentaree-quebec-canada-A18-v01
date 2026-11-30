@@ -32,7 +32,8 @@ There is no app shell: the authenticated nav is [app-header.component.ts](src/ap
 Its account menu (the avatar button, also shown on mobile) leads to `/perfil`.
 [avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo; the header,
 `/perfil` and the admin's `user-dialog` all use it. The order is: their own photo (`avatar_path`), then their
-Google photo (`provider_avatar_url`), then their initials. It is decorative
+Google photo (`provider_avatar_url`), then their initials. Its `src` input overrides all three with a preview
+that is not saved yet (the admin dialog's chosen photo). It is decorative
 (`aria-hidden`), so whoever places it shows the name next to it in text.
 
 **Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
@@ -43,7 +44,8 @@ OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's r
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
 - [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth`) and `roleGuard(allowed[])` factory (session + role check → `/mapa`). Both `await auth.whenReady()` first.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
-- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`.
+- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`,
+  `fotos-perfil.service.ts` (profile photo in Storage, shared by `/perfil` and the admin dialog; see Storage).
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
 **Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
@@ -89,6 +91,7 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   - their password.
   The sign-in email is not editable there: it lives in Auth, and only the `admin-usuarios` Edge Function changes
   it. `protect_role_change` still refuses role, `active` and email changes from the API.
+- **An admin can also see and change any user's photo**, from `user-dialog` when creating or editing them.
 - **Users are deactivated, never deleted.** "Deleting" a user means deactivating it, which has two layers that
   move together, both written by the `admin-usuarios` Edge Function:
   - an Auth ban (`ban_duration`), which blocks sign-in and token refresh;
@@ -416,13 +419,20 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   - `floor-plans`: images or PDF;
   - `avatars`: JPEG, PNG or WebP, up to 2 MB.
   There is no SVG or HTML, because a public bucket would serve it as is. Change both sides together.
-- **Avatars follow the user, not a property.** Each file is `avatars/<user id>/<uuid>.jpg`, and the
-  `avatars_*_propio` policies let each user read, upload, overwrite and delete only inside their own folder.
+- **Avatars follow the user, not a property.** Each file is `avatars/<user id>/<uuid>.jpg`.
+  - The `avatars_*_propio` policies let each user read, upload, overwrite and delete only inside their own folder.
+  - Since migration `avatares_admin` they also let an admin in. An admin may read and delete any file in the
+    bucket, but may upload or overwrite only inside the folder of a profile that exists. The names are historical
+    (MCP can't rename policies on `storage.objects`).
+  - `FotosPerfilService` ([fotos-perfil.service.ts](src/app/core/util/fotos-perfil.service.ts)) does the upload,
+    the profile update and the cleanup for both `/perfil` and the admin. It reads the current `avatar_path` from
+    the database, not from a copy in memory, so it removes the right old file even if the photo changed in
+    another session.
   - `profiles.avatar_path` holds that path. The `profiles_avatar_path_propio` check constraint refuses a path
     outside the row's own folder.
   - The browser crops the chosen image to a centred square and re-encodes it as a 512 px JPEG
-    (`recortarAvatar()` in `perfil.service.ts`, honouring EXIF orientation). That is why `/perfil` accepts files up
-    to 15 MB while the bucket allows 2 MB.
+    (`recortarAvatar()` in `fotos-perfil.service.ts`, honouring EXIF orientation). That is why the app accepts
+    files up to 15 MB while the bucket allows 2 MB.
   - A new photo gets a new name; the profile is updated, and only then is the old file removed. If the profile
     update fails, the new file is removed instead. Unique names also mean the browser cache never shows a
     stale photo.
@@ -521,6 +531,15 @@ screen became:
     - The dialog has three modes: view, edit and create. Deactivating or reactivating asks for an inline
       confirmation that takes focus.
     - Errors stay in the dialog's persistent `role=alert`. Success closes the dialog and shows a snackbar.
+    - **Photo (create and edit).** The photo is staged in the dialog and saved with the record, so Cancel discards
+      it.
+      - The preview follows the name as it is typed (initials) and shows the chosen file through an object URL.
+      - "Revenir à la photo Google" / "Retirer la photo" and "Annuler ce changement" only change what Save will
+        do. A note with `aria-live` announces each change.
+      - Save writes the account first, through the Edge Function, then the photo, because creating needs the
+        new id. A photo-only edit skips the Edge Function.
+      - If the photo fails after the account is saved, nothing is rolled back. The dialog closes with
+        `creadoSinFoto`/`guardadoSinFoto`, and `/admin` shows an error snackbar.
     - Inactive scanners stay in the assignment select as disabled options, because they may still hold visits.
 - **Carte vivante (2026-11-29):** a new post-login landing at `/mapa` (see the visual system). The header gained
   its "Carte vivante" link.

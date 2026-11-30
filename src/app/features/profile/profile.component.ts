@@ -32,7 +32,8 @@ import { AvatarComponent } from '../../core/layout/avatar.component';
 import { AppLanguage } from '../../core/models/database.types';
 import { errorMessage } from '../../core/util/errors';
 import { formatDate } from '../../core/util/format';
-import { PerfilService, recortarAvatar } from './perfil.service';
+import { PerfilService } from './perfil.service';
+import { recortarAvatar } from '../../core/util/fotos-perfil.service';
 
 /** Códigos de Auth con texto propio al cambiar la contraseña. */
 const ERRORES_PASSWORD: Record<string, string> = {
