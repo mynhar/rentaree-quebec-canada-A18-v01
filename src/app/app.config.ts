@@ -1,5 +1,7 @@
 import {
   ApplicationConfig,
+  ENVIRONMENT_INITIALIZER,
+  inject,
   isDevMode,
   provideZoneChangeDetection,
 } from '@angular/core';
@@ -10,7 +12,7 @@ import { provideTransloco } from '@jsverse/transloco';
 
 import { routes } from './app.routes';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './core/i18n/language.service';
+import { DEFAULT_LANGUAGE, LANGUAGES, LanguageService } from './core/i18n/language.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -34,5 +36,11 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
+    // El idioma se fija al arrancar, antes de pintar nada. Si LanguageService se
+    // creara por primera vez dentro de una vista *transloco (el selector de la
+    // landing), su constructor cambiaría el idioma activo en plena creación de
+    // esa vista; Transloco la volvería a pintar a medio crear y la landing en
+    // francés fallaba.
+    { provide: ENVIRONMENT_INITIALIZER, multi: true, useValue: () => inject(LanguageService) },
   ],
 };

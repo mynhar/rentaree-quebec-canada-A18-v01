@@ -325,6 +325,11 @@ serves `public/`).
   → browser language if `en`/`es` → `fr`. The profile's `profiles.language` is applied later, on login, by
   `AuthService.loadProfile()` — the profile isn't known before then. `LanguageService` must not inject
   `AuthService` (circular); it reads the user from the Supabase session to persist.
+- **`LanguageService` is created at bootstrap**, by an `ENVIRONMENT_INITIALIZER` in `app.config.ts`. Keep it
+  there. Its constructor sets Transloco's active language. If the service were first created inside a
+  `*transloco` view (the landing's language switcher), that change would make Transloco re-render the view
+  while it was still being created. That broke the landing in French: in development it did not render, and in
+  production the switcher received a half-built service.
 - **Money and dates follow the active language.** `activeLocale` in [format.ts](src/app/core/util/format.ts)
   is a *signal* on purpose: `computed()`s calling `formatCAD()`/`formatDate()` recompute on a language
   change, so card prices and map pins re-format without a reload. Currency is always CAD; the locale
