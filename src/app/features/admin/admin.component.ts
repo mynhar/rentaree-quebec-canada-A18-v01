@@ -14,6 +14,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ScanService, ScanRequestFull } from '../scanning/scan.service';
 import { scanStatusChip, scanStatusKey } from '../scanning/scanner-dashboard.component';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
+import { AvatarComponent } from '../../core/layout/avatar.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { Profile, UserRole, ScanStatus } from '../../core/models/database.types';
 import { buildAddress, formatDateTime } from '../../core/util/format';
@@ -24,6 +25,8 @@ import { ModoUsuario, UserDialogComponent, UserDialogData, UserDialogResult } fr
 const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
 
 type FiltroEstado = 'todos' | 'activos' | 'inactivos';
+/** Cómo se presentan los usuarios: tarjetas (por defecto) o la tabla. */
+type VistaUsuarios = 'tarjetas' | 'lista';
 
 /** Acuse de cada resultado del diálogo de usuario. */
 const ACUSES: Record<UserDialogResult, string> = {
@@ -37,7 +40,7 @@ const ACUSES: Record<UserDialogResult, string> = {
   selector: 'app-admin',
   standalone: true,
   imports: [
-    RouterLink, TranslocoDirective, AppHeaderComponent,
+    RouterLink, TranslocoDirective, AppHeaderComponent, AvatarComponent,
     MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTableModule, MatTabsModule,
   ],
   template: `
@@ -210,10 +213,71 @@ const ACUSES: Record<UserDialogResult, string> = {
                     {{ t('admin.users.filterInactive') }} <span class="count tnum">{{ profiles().length - activeCount() }}</span>
                   </mat-button-toggle>
                 </mat-button-toggle-group>
+                <mat-button-toggle-group class="view" hideSingleSelectionIndicator
+                  [value]="vistaUsuarios()" (change)="vistaUsuarios.set($event.value)" [attr.aria-label]="t('admin.users.view.label')">
+                  <mat-button-toggle value="tarjetas">
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/>
+                      <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                    </svg>
+                    {{ t('admin.users.view.cards') }}
+                  </mat-button-toggle>
+                  <mat-button-toggle value="lista">
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>
+                    </svg>
+                    {{ t('admin.users.view.list') }}
+                  </mat-button-toggle>
+                </mat-button-toggle-group>
               </div>
 
               @if (loading()) {
                 <p class="state">{{ t('common.loading') }}</p>
+              } @else if (vistaUsuarios() === 'tarjetas') {
+                <!-- Tarjetas: lo mismo que la tabla (rol al instante, ficha), con un
+                     h3 por persona para recorrerlas por encabezados. -->
+                <ul class="ucards tools-dense" role="list">
+                  @for (p of filteredProfiles(); track p.id) {
+                    <li class="ucard" [class.ucard--off]="!p.active">
+                      <div class="ucard__h">
+                        <app-avatar [perfil]="p" [size]="48" />
+                        <div class="ucard__id">
+                          <h3 class="ucard__n">{{ p.first_name }} {{ p.last_name }}</h3>
+                          <div class="ucard__chips">
+                            <span [class]="p.active ? 'chip chip--ok' : 'chip chip--bad'">
+                              {{ t(p.active ? 'admin.users.active' : 'admin.users.inactive') }}
+                            </span>
+                            @if (isMe(p)) { <span class="chip chip--nodot">{{ t('admin.users.you') }}</span> }
+                          </div>
+                        </div>
+                      </div>
+                      <dl class="ucard__dl">
+                        <div><dt>{{ t('admin.users.email') }}</dt><dd>{{ p.email }}</dd></div>
+                        <div><dt>{{ t('admin.users.phone') }}</dt><dd class="tnum">{{ p.phone || '—' }}</dd></div>
+                      </dl>
+                      <div class="ucard__f">
+                        <!-- Como en la tabla: el propio rol no se cambia aquí (lo impide de verdad el trigger). -->
+                        <mat-form-field class="ucard__role">
+                          <mat-label>{{ t('admin.users.role') }}</mat-label>
+                          <mat-select [value]="p.role" (selectionChange)="changeRole(p, $event)" [disabled]="isMe(p)"
+                            [aria-label]="t('admin.users.roleFor', { name: p.first_name + ' ' + p.last_name })">
+                            @for (role of roles; track role) {
+                              <mat-option [value]="role">{{ t('roles.' + role) }}</mat-option>
+                            }
+                          </mat-select>
+                          @if (isMe(p)) { <mat-hint>{{ t('admin.users.selfNote') }}</mat-hint> }
+                        </mat-form-field>
+                        <button mat-stroked-button type="button" class="open" (click)="openUser(p)"
+                          [attr.aria-label]="t('admin.users.openFor', { name: p.first_name + ' ' + p.last_name })">
+                          {{ t('admin.users.open') }}
+                        </button>
+                      </div>
+                    </li>
+                  }
+                </ul>
+                @if (filteredProfiles().length === 0) {
+                  <p class="state">{{ t('admin.users.noMatch') }}</p>
+                }
               } @else {
                 <div class="scroller tools-dense" tabindex="0" role="region" [attr.aria-label]="t('admin.users.title')">
                   <table mat-table class="t t--users t-stack" [dataSource]="filteredProfiles()" [trackBy]="byId">
@@ -342,6 +406,33 @@ const ACUSES: Record<UserDialogResult, string> = {
     .row--off .name { color: var(--ink3); }
     .open { white-space: nowrap; }
 
+    /* Selector Vignettes / Liste, a la derecha de la barra. */
+    .view { margin-left: auto; }
+    .view .i { width: 17px; height: 17px; margin-right: 6px; vertical-align: -4px; }
+
+    /* Tarjetas de usuario. */
+    .ucards {
+      list-style: none; margin: 0; padding: var(--s4) var(--s5) var(--s5);
+      display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      border-top: 1px solid var(--line);
+    }
+    .ucard {
+      display: flex; flex-direction: column; gap: var(--s3); min-width: 0;
+      padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--bg);
+    }
+    .ucard__h { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+    .ucard__id { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+    .ucard__n { font-size: var(--fs-h3); font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
+    .ucard--off .ucard__n { color: var(--ink3); }
+    .ucard__chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
+    .ucard__dl { display: grid; margin: 0; border-top: 1px solid var(--line); }
+    .ucard__dl div { display: grid; gap: 2px; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+    .ucard__dl dt { font-size: var(--fs-xs); color: var(--ink3); }
+    .ucard__dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .ucard__f { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); margin-top: auto; }
+    .ucard__role { flex: 1 1 150px; }
+    .ucard__f .open { flex: 1 1 auto; }
+
     @media (hover: hover) and (pointer: fine) {
       .addr:hover { color: var(--bronze-d); text-decoration: underline; }
     }
@@ -351,8 +442,9 @@ const ACUSES: Record<UserDialogResult, string> = {
     @media (max-width: 639px) {
       .search { width: 100%; }
       .tbl .card__h { flex-wrap: wrap; }
-      .estado { width: 100%; }
-      .estado mat-button-toggle { flex: 1; }
+      .estado, .view { width: 100%; }
+      .estado mat-button-toggle, .view mat-button-toggle { flex: 1; }
+      .ucards { padding-inline: var(--s4); grid-template-columns: 1fr; }
     }
     /* En móvil la tabla se apila en tarjetas (.t-stack, styles.scss). */
     @media (max-width: 759px) {
@@ -382,6 +474,8 @@ export class AdminComponent implements OnInit {
   readonly query = signal('');
   /** Filtro por estado de acceso. */
   readonly estado = signal<FiltroEstado>('todos');
+  /** Presentación de la lista de usuarios; cada visita empieza en tarjetas. */
+  readonly vistaUsuarios = signal<VistaUsuarios>('tarjetas');
 
   // Claves de traducción; el texto crudo solo para errores de Supabase sin clave.
   readonly errorKey = signal<string | null>(null);

@@ -630,7 +630,12 @@
       "filterInactive": "Deactivated",
       "open": "View profile",
       "openFor": "View profile of {{name}}",
-      "actions": "Actions"
+      "actions": "Actions",
+      "view": {
+        "label": "View",
+        "cards": "Cards",
+        "list": "List"
+      }
     },
     "errors": {
       "load": "The data could not be loaded.",

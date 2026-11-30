@@ -630,7 +630,12 @@
       "filterInactive": "Désactivés",
       "open": "Voir la fiche",
       "openFor": "Voir la fiche de {{name}}",
-      "actions": "Actions"
+      "actions": "Actions",
+      "view": {
+        "label": "Affichage",
+        "cards": "Vignettes",
+        "list": "Liste"
+      }
     },
     "errors": {
       "load": "Impossible de charger les données.",

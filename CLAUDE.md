@@ -511,7 +511,13 @@ screen became:
   - A schedule dialog with a datepicker and 30-minute time slots.
   - **User management (2026-11-29):**
     - The users tab has a "Nouvel utilisateur" button, a search field and an Actifs/Désactivés filter.
-    - Each row shows a status chip and a "Voir la fiche" button that opens `user-dialog`.
+    - **Two views, Vignettes (default) and Liste,** switched by a `mat-button-toggle-group`. The choice is a
+      signal, not in the URL, so it resets on each visit.
+      - A card shows the photo, the name, the status chip, the email and phone, the role select and "Voir la fiche".
+      - The list is the `mat-table`.
+      - Both views share the search, the filter and the instant role change. The admin's own role select is
+        disabled in each of them.
+    - Each row or card shows a status chip and a "Voir la fiche" button that opens `user-dialog`.
     - The dialog has three modes: view, edit and create. Deactivating or reactivating asks for an inline
       confirmation that takes focus.
     - Errors stay in the dialog's persistent `role=alert`. Success closes the dialog and shows a snackbar.

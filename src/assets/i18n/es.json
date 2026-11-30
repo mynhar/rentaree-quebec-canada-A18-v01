@@ -630,7 +630,12 @@
       "filterInactive": "Desactivados",
       "open": "Ver ficha",
       "openFor": "Ver ficha de {{name}}",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "view": {
+        "label": "Vista",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      }
     },
     "errors": {
       "load": "No se pudieron cargar los datos.",
