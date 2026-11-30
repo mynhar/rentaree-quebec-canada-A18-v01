@@ -25,7 +25,8 @@
     "account": "Mon compte",
     "publish": "Publier",
     "skip": "Aller au contenu",
-    "liveMap": "Carte vivante"
+    "liveMap": "Carte vivante",
+    "profile": "Mon profil"
   },
   "roles": {
     "cliente": "Client",
@@ -98,6 +99,59 @@
       "phone": "Téléphone",
       "hint": "Saisissez un numéro de téléphone valide.",
       "submit": "Enregistrer et continuer"
+    },
+    "title": "Mon profil",
+    "lead": "Vos coordonnées, votre photo et votre mot de passe.",
+    "photo": {
+      "add": "Ajouter une photo",
+      "change": "Changer la photo",
+      "remove": "Retirer la photo",
+      "uploading": "Envoi de la photo…",
+      "removing": "Retrait de la photo…",
+      "hint": "JPEG, PNG ou WebP. La photo est recadrée au centre, en carré.",
+      "saved": "Photo de profil mise à jour.",
+      "removed": "Photo de profil retirée.",
+      "errors": {
+        "type": "Choisissez une image JPEG, PNG ou WebP.",
+        "size": "L'image dépasse 15 Mo. Choisissez-en une plus légère.",
+        "read": "Impossible de lire cette image. Essayez-en une autre.",
+        "save": "La photo n'a pas pu être enregistrée. Veuillez réessayer."
+      }
+    },
+    "info": {
+      "title": "Coordonnées",
+      "email": "Courriel de connexion",
+      "since": "Membre depuis",
+      "emailNote": "Pour changer votre courriel de connexion, communiquez avec l'administration de Rentaree.",
+      "save": "Enregistrer",
+      "saved": "Profil enregistré.",
+      "errors": {
+        "save": "Le profil n'a pas pu être enregistré. Veuillez réessayer."
+      }
+    },
+    "prefs": {
+      "title": "Préférences",
+      "language": "Langue de l'interface",
+      "languageHint": "S'applique tout de suite et vous suit à votre prochaine connexion."
+    },
+    "password": {
+      "title": "Mot de passe",
+      "lead": "Pour le changer, saisissez votre mot de passe actuel, puis le nouveau deux fois.",
+      "leadGoogle": "Vous vous connectez avec Google. Vous pouvez aussi définir un mot de passe pour vous connecter avec votre courriel.",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "confirm": "Confirmer le mot de passe",
+      "show": "Afficher les mots de passe",
+      "mismatch": "Les deux mots de passe ne correspondent pas.",
+      "submit": "Changer le mot de passe",
+      "submitSet": "Définir le mot de passe",
+      "saved": "Mot de passe modifié.",
+      "errors": {
+        "current": "Le mot de passe actuel est incorrect.",
+        "same": "Le nouveau mot de passe doit être différent de l'actuel.",
+        "reauth": "Pour des raisons de sécurité, reconnectez-vous, puis réessayez.",
+        "save": "Le mot de passe n'a pas pu être modifié. Veuillez réessayer."
+      }
     }
   },
   "landing": {

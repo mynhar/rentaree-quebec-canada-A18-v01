@@ -38,6 +38,11 @@ export interface Profile {
    * (ban en Auth) y RLS le niega todo dato salvo su propio perfil.
    */
   active: boolean;
+  /**
+   * Foto de perfil: ruta en el bucket avatars, siempre <id del usuario>/<archivo>
+   * (lo exige una restricción de la tabla). Null = se muestran las iniciales.
+   */
+  avatar_path: string | null;
   created_at: string;
 }
 

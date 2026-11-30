@@ -25,7 +25,8 @@
     "account": "My account",
     "publish": "Publish",
     "skip": "Skip to content",
-    "liveMap": "Live map"
+    "liveMap": "Live map",
+    "profile": "My profile"
   },
   "roles": {
     "cliente": "Client",
@@ -98,6 +99,59 @@
       "phone": "Phone",
       "hint": "Enter a valid phone number.",
       "submit": "Save and continue"
+    },
+    "title": "My profile",
+    "lead": "Your contact details, your photo and your password.",
+    "photo": {
+      "add": "Add a photo",
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "uploading": "Uploading photo…",
+      "removing": "Removing photo…",
+      "hint": "JPEG, PNG or WebP. The photo is cropped to a centred square.",
+      "saved": "Profile photo updated.",
+      "removed": "Profile photo removed.",
+      "errors": {
+        "type": "Choose a JPEG, PNG or WebP image.",
+        "size": "The image is larger than 15 MB. Choose a lighter one.",
+        "read": "This image can't be read. Try another one.",
+        "save": "The photo couldn't be saved. Please try again."
+      }
+    },
+    "info": {
+      "title": "Contact details",
+      "email": "Sign-in email",
+      "since": "Member since",
+      "emailNote": "To change your sign-in email, contact the Rentaree administration.",
+      "save": "Save",
+      "saved": "Profile saved.",
+      "errors": {
+        "save": "The profile couldn't be saved. Please try again."
+      }
+    },
+    "prefs": {
+      "title": "Preferences",
+      "language": "Interface language",
+      "languageHint": "Applies right away and follows you the next time you sign in."
+    },
+    "password": {
+      "title": "Password",
+      "lead": "To change it, enter your current password, then the new one twice.",
+      "leadGoogle": "You sign in with Google. You can also set a password to sign in with your email.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm password",
+      "show": "Show passwords",
+      "mismatch": "The two passwords don't match.",
+      "submit": "Change password",
+      "submitSet": "Set password",
+      "saved": "Password changed.",
+      "errors": {
+        "current": "The current password is incorrect.",
+        "same": "The new password must be different from the current one.",
+        "reauth": "For security reasons, sign in again, then try again.",
+        "save": "The password couldn't be changed. Please try again."
+      }
     }
   },
   "landing": {

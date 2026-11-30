@@ -29,6 +29,10 @@ section), for the user administration that needs the `service_role` key.
 **Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
 There is no app shell: the authenticated nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each post-login screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new authenticated screen must add `AppHeaderComponent` to its `imports`.
+Its account menu (the avatar button, also shown on mobile) leads to `/perfil`.
+[avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo, or their
+initials when there is none; the header, `/perfil` and the admin's `user-dialog` all use it. It is decorative
+(`aria-hidden`), so whoever places it shows the name next to it in text.
 
 **Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
 OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's redirect allowlist must include `/mapa`.
@@ -41,7 +45,8 @@ OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's r
 - [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`.
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
-**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`).
+**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
+`profile/` (`/perfil`, each user's own profile: `profile.component.ts` + `perfil.service.ts`, see below).
 
 **Map and geocoding are deliberately key-free**, and each choice carries a constraint:
 - Two maps use **maplibre-gl**: the listing's [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) and the Carte vivante's [live-map.component.ts](src/app/features/live-map/live-map.component.ts).
@@ -76,6 +81,13 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   save, `ALLOWED` in [safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts) gates the iframe. Angular blocks
   external iframe `[src]` by design — do not blanket-bypass it.
 - Roles: **Cliente** (default on sign-up) → **Escáner** → **Administrador**.
+- **Every user edits their own profile at `/perfil`**, directly through Supabase with their own session:
+  - first name, last name and phone (required, because an empty phone sends them back to `/completar-perfil`);
+  - the photo (avatar);
+  - the interface language, through the same `LanguageService` as the header switcher;
+  - their password.
+  The sign-in email is not editable there: it lives in Auth, and only the `admin-usuarios` Edge Function changes
+  it. `protect_role_change` still refuses role, `active` and email changes from the API.
 - **Users are deactivated, never deleted.** "Deleting" a user means deactivating it, which has two layers that
   move together, both written by the `admin-usuarios` Edge Function:
   - an Auth ban (`ban_duration`), which blocks sign-in and token refresh;
@@ -353,7 +365,7 @@ Realtime publication (`supabase_realtime`): `properties`, `property_media`, `sca
 `realtime_carte_vivante`). `property_dimensions` is left out on purpose: `saveDimensions()` ends by updating
 `properties.area`, which already fires an event. A table added there must have RLS with a `SELECT` policy,
 because Realtime filters each subscriber's events with it.
-Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
+Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
 
 **Functions and the API surface** (migrations `seguridad_funciones_trigger`, `expediente_counters_sin_acceso`,
 `funciones_rls_privadas` and `pg_trgm_a_extensions`). PostgREST publishes every function in `public` at
@@ -377,8 +389,8 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
 - **The remaining advisor warning is leaked-password protection** (HaveIBeenPwned). It is an Auth setting
   that only exists on the Pro plan and above.
 
-**Storage** (migrations `storage_por_propiedad` and `storage_limites_buckets`):
-- **Every file lives under its property:** `<bucket>/<property id>/<file>`. That first folder is what
+**Storage** (migrations `storage_por_propiedad`, `storage_limites_buckets` and `avatares_perfil`):
+- **Every property file lives under its property:** `<bucket>/<property id>/<file>`. That first folder is what
   authorizes. A new upload path must keep that shape, or the policies will refuse it.
 - **Writing follows the property.** Uploading, overwriting and deleting are allowed only to whoever can edit
   the property: its owner, its assigned scanner, or an admin. `private.can_edit_property_path(name)` checks
@@ -393,8 +405,19 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`.
 - **Bucket limits** mirror `constants.ts`:
   - `property-photos`: JPEG, PNG or WebP, up to 8 MB;
   - `property-videos`: MP4, WebM or MOV;
-  - `floor-plans`: images or PDF.
+  - `floor-plans`: images or PDF;
+  - `avatars`: JPEG, PNG or WebP, up to 2 MB.
   There is no SVG or HTML, because a public bucket would serve it as is. Change both sides together.
+- **Avatars follow the user, not a property.** Each file is `avatars/<user id>/<uuid>.jpg`, and the
+  `avatars_*_propio` policies let each user read, upload, overwrite and delete only inside their own folder.
+  - `profiles.avatar_path` holds that path. The `profiles_avatar_path_propio` check constraint refuses a path
+    outside the row's own folder.
+  - The browser crops the chosen image to a centred square and re-encodes it as a 512 px JPEG
+    (`recortarAvatar()` in `perfil.service.ts`, honouring EXIF orientation). That is why `/perfil` accepts files up
+    to 15 MB while the bucket allows 2 MB.
+  - A new photo gets a new name; the profile is updated, and only then is the old file removed. If the profile
+    update fails, the new file is removed instead. Unique names also mean the browser cache never shows a
+    stale photo.
 
 **Edge Function `admin-usuarios`** ([supabase/functions/admin-usuarios/index.ts](supabase/functions/admin-usuarios/index.ts)).
 Creating a user, changing their sign-in email or password, and banning need the `service_role` key, which must
@@ -405,7 +428,8 @@ never reach the browser, so they run here. Angular calls it only through
 - **It trusts nothing from the client.** It validates the JWT against Auth and requires the caller to be an
   *active* `administrador`. It validates every field, and refuses an admin's own role change or deactivation.
 - **New users** get `email_confirm: true` and a temporary password the admin passes on. The dialog generates one.
-  There is no "forgot password" flow; an admin sets a new password from the user's profile.
+  There is no "forgot password" flow; an admin sets a new password from the user's profile, and the user can
+  then change it at `/perfil`.
 - **Errors come back as `{ error: code, message }`.** `UsuariosService` turns them into `ErrorAdmin`, and
   `user-dialog` maps the code to an `admin.user.errors.*` key. Auth's own codes (`email_exists`,
   `weak_password`) pass through unchanged.
@@ -476,3 +500,16 @@ screen became:
     - Inactive scanners stay in the assignment select as disabled options, because they may still hold visits.
 - **Carte vivante (2026-11-29):** a new post-login landing at `/mapa` (see the visual system). The header gained
   its "Carte vivante" link.
+- **Mon profil (2026-11-29):** `/perfil`, reached from the header's account menu.
+  - **Identity card** (sticky on desktop): the photo, the name and role, the sign-in email (read-only, with a note
+    to contact the administration), and the member-since date.
+  - **Photo.** It saves as soon as a file is chosen, so success and failure are announced with a snackbar.
+    Focus returns to the photo button, because the pressed one is disabled or removed meanwhile.
+  - **Coordonnées** and **Mot de passe** are forms with their own button. Their errors stay in a persistent
+    `role=alert`, and success shows a snackbar.
+  - **Préférences** holds the language select, applied at once.
+  - **Password change.**
+    - A Google-only account has no password, so it simply sets one.
+    - Otherwise the current password is checked by signing in with it, and it is also sent as
+      `current_password`. Auth only enforces that field when the project's "Require current password when
+      changing password" setting is on.

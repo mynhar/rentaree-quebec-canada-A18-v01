@@ -9,6 +9,8 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { AppLanguage, Profile, UserRole } from '../../core/models/database.types';
 import { formatDate } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
+import { PHONE_PATTERN } from '../../core/config/constants';
+import { AvatarComponent } from '../../core/layout/avatar.component';
 import { DatosUsuario, ErrorAdmin, UsuariosService } from './usuarios.service';
 
 export type ModoUsuario = 'ver' | 'editar' | 'crear';
@@ -26,7 +28,6 @@ export type UserDialogResult = 'creado' | 'guardado' | 'desactivado' | 'activado
 
 const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
 const IDIOMAS: AppLanguage[] = ['fr', 'en', 'es'];
-const TELEFONO = /^[0-9+\-()\s]{7,}$/;
 /** Sin caracteres que se confunden al dictarlos (0/O, 1/l/I). */
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 
@@ -64,7 +65,7 @@ function generarPassword(): string {
   standalone: true,
   imports: [
     ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule,
-    MatSelectModule, TranslocoDirective,
+    MatSelectModule, TranslocoDirective, AvatarComponent,
   ],
   template: `
     <ng-container *transloco="let t">
@@ -73,7 +74,7 @@ function generarPassword(): string {
       <mat-dialog-content>
         @if (modo() === 'ver' && perfil; as p) {
           <div class="who">
-            <span class="av" aria-hidden="true">{{ iniciales(p) }}</span>
+            <app-avatar [perfil]="p" [size]="48" />
             <div class="who__t">
               <p class="who__n">{{ p.first_name }} {{ p.last_name }}</p>
               <span [class]="p.active ? 'chip chip--ok' : 'chip chip--bad'">
@@ -200,10 +201,6 @@ function generarPassword(): string {
   `,
   styles: [`
     .who { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
-    .av {
-      display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%;
-      background: var(--espresso); color: var(--cream); font-weight: 700; letter-spacing: 0.04em;
-    }
     .who__t { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
     .who__n { font-family: var(--serif); font-size: var(--fs-h2); font-weight: 600; line-height: 1.1; margin-right: var(--s1); }
 
@@ -261,7 +258,7 @@ export class UserDialogComponent {
     first_name: [this.perfil?.first_name ?? '', Validators.required],
     last_name: [this.perfil?.last_name ?? '', Validators.required],
     email: [this.perfil?.email ?? '', [Validators.required, Validators.email]],
-    phone: [this.perfil?.phone ?? '', Validators.pattern(TELEFONO)],
+    phone: [this.perfil?.phone ?? '', Validators.pattern(PHONE_PATTERN)],
     language: [(this.perfil?.language ?? null) as AppLanguage | null],
     role: [this.perfil?.role ?? ('cliente' as UserRole)],
     // Obligatoria al crear; al editar, vacía = no se cambia.
@@ -271,10 +268,6 @@ export class UserDialogComponent {
   constructor() {
     // El propio rol no se cambia: un administrador degradado se quedaría fuera.
     if (this.esYo()) this.form.controls.role.disable();
-  }
-
-  iniciales(p: Profile): string {
-    return `${p.first_name.charAt(0)}${p.last_name.charAt(0)}`.toUpperCase() || '·';
   }
 
   fecha(iso: string): string {

@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { AuthService } from '../auth/auth.service';
 import { LanguageSwitcherComponent } from '../i18n/language-switcher.component';
+import { AvatarComponent } from './avatar.component';
 import { BrandComponent } from './brand.component';
 
 /**
@@ -23,7 +24,7 @@ import { BrandComponent } from './brand.component';
   imports: [
     RouterLink, RouterLinkActive, TranslocoDirective,
     MatButtonModule, MatMenuModule,
-    LanguageSwitcherComponent, BrandComponent,
+    LanguageSwitcherComponent, BrandComponent, AvatarComponent,
   ],
   template: `
     <ng-container *transloco="let t">
@@ -72,7 +73,7 @@ import { BrandComponent } from './brand.component';
               <b>{{ nombre() }}</b>
               @if (auth.role(); as r) { <small>{{ t('roles.' + r) }}</small> }
             </span>
-            <span class="av" aria-hidden="true">{{ iniciales() }}</span>
+            <app-avatar class="av" [perfil]="auth.profile()" [size]="36" />
           </button>
 
           <mat-menu #cuenta="matMenu" xPosition="before" class="menu-cuenta">
@@ -80,6 +81,7 @@ import { BrandComponent } from './brand.component';
               <b>{{ nombre() }}</b>
               <span>{{ auth.profile()?.email }}</span>
             </div>
+            <a mat-menu-item routerLink="/perfil">{{ t('nav.profile') }}</a>
             <a mat-menu-item routerLink="/quebec-city/nueva">{{ t('nav.newProperty') }}</a>
             <button mat-menu-item type="button" (click)="salir()">{{ t('nav.signOut') }}</button>
           </mat-menu>
@@ -148,12 +150,7 @@ import { BrandComponent } from './brand.component';
     }
     .me__txt b { display: block; font-weight: 600; font-size: 13px; }
     .me__txt small { display: block; font-size: 11px; font-weight: 500; color: var(--ink3); }
-    .av {
-      display: inline-grid; place-items: center; width: 36px; height: 36px;
-      border-radius: var(--pill); background: var(--espresso); color: var(--cream);
-      font-weight: 700; font-size: 12px; letter-spacing: .02em;
-      transition: transform var(--dur-press) var(--ease-out);
-    }
+    .av { transition: transform var(--dur-press) var(--ease-out); }
     .me:active .av { transform: scale(0.95); }
 
     @media (hover: hover) and (pointer: fine) {
@@ -202,12 +199,6 @@ export class AppHeaderComponent {
   readonly nombre = computed(() => {
     const p = this.auth.profile();
     return p ? `${p.first_name} ${p.last_name}`.trim() : '';
-  });
-
-  readonly iniciales = computed(() => {
-    const p = this.auth.profile();
-    const ini = `${p?.first_name?.[0] ?? ''}${p?.last_name?.[0] ?? ''}`.toUpperCase();
-    return ini || '·';
   });
 
   async salir(): Promise<void> {

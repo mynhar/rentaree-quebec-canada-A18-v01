@@ -12,6 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../../core/auth/auth.service';
 import { BrandComponent } from '../../core/layout/brand.component';
+import { PHONE_PATTERN } from '../../core/config/constants';
 
 // Se muestra tras el primer login con Google (que no entrega teléfono).
 @Component({
@@ -61,7 +62,7 @@ export class CompleteProfileComponent {
   readonly busy = signal(false);
 
   readonly form: FormGroup = this.fb.group({
-    phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-()\s]{7,}$/)]],
+    phone: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]],
   });
 
   constructor() {

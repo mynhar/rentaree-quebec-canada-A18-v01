@@ -25,7 +25,8 @@
     "account": "Mi cuenta",
     "publish": "Publicar",
     "skip": "Ir al contenido",
-    "liveMap": "Mapa vivo"
+    "liveMap": "Mapa vivo",
+    "profile": "Mi perfil"
   },
   "roles": {
     "cliente": "Cliente",
@@ -98,6 +99,59 @@
       "phone": "Teléfono",
       "hint": "Ingresa un teléfono válido.",
       "submit": "Guardar y continuar"
+    },
+    "title": "Mi perfil",
+    "lead": "Tus datos de contacto, tu foto y tu contraseña.",
+    "photo": {
+      "add": "Añadir una foto",
+      "change": "Cambiar la foto",
+      "remove": "Quitar la foto",
+      "uploading": "Subiendo la foto…",
+      "removing": "Quitando la foto…",
+      "hint": "JPEG, PNG o WebP. La foto se recorta al centro, en cuadrado.",
+      "saved": "Foto de perfil actualizada.",
+      "removed": "Foto de perfil quitada.",
+      "errors": {
+        "type": "Elige una imagen JPEG, PNG o WebP.",
+        "size": "La imagen pesa más de 15 MB. Elige una más ligera.",
+        "read": "No se puede leer esta imagen. Prueba con otra.",
+        "save": "No se pudo guardar la foto. Inténtalo de nuevo."
+      }
+    },
+    "info": {
+      "title": "Datos de contacto",
+      "email": "Correo de acceso",
+      "since": "Miembro desde",
+      "emailNote": "Para cambiar tu correo de acceso, comunícate con la administración de Rentaree.",
+      "save": "Guardar",
+      "saved": "Perfil guardado.",
+      "errors": {
+        "save": "No se pudo guardar el perfil. Inténtalo de nuevo."
+      }
+    },
+    "prefs": {
+      "title": "Preferencias",
+      "language": "Idioma de la interfaz",
+      "languageHint": "Se aplica al instante y te sigue la próxima vez que inicies sesión."
+    },
+    "password": {
+      "title": "Contraseña",
+      "lead": "Para cambiarla, escribe tu contraseña actual y después la nueva dos veces.",
+      "leadGoogle": "Inicias sesión con Google. También puedes definir una contraseña para entrar con tu correo.",
+      "current": "Contraseña actual",
+      "new": "Nueva contraseña",
+      "confirm": "Confirmar la contraseña",
+      "show": "Mostrar las contraseñas",
+      "mismatch": "Las dos contraseñas no coinciden.",
+      "submit": "Cambiar la contraseña",
+      "submitSet": "Definir la contraseña",
+      "saved": "Contraseña cambiada.",
+      "errors": {
+        "current": "La contraseña actual no es correcta.",
+        "same": "La nueva contraseña debe ser distinta de la actual.",
+        "reauth": "Por seguridad, vuelve a iniciar sesión y reinténtalo.",
+        "save": "No se pudo cambiar la contraseña. Inténtalo de nuevo."
+      }
     }
   },
   "landing": {

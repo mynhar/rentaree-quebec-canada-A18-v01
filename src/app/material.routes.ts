@@ -107,6 +107,13 @@ export const MATERIAL_ROUTES: Routes = [
           ),
       },
       {
+        // Mi perfil: cada usuario edita sus datos, su foto y su contraseña.
+        path: 'perfil',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+      },
+      {
         path: 'escaner',
         canActivate: [roleGuard(['escaner', 'administrador'])],
         loadComponent: () =>

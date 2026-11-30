@@ -33,3 +33,14 @@ export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const PHOTO_ACCEPT = '.jpg,.jpeg,.png,.webp';
 export const PHOTO_MAX_BYTES = 8 * 1024 * 1024; // 8 MB por foto
 export const PHOTO_MAX_COUNT = 15;              // por propiedad
+
+// Foto de perfil (bucket avatars). El navegador la recorta a un cuadrado y la
+// reduce a un JPEG de AVATAR_SIZE px antes de subirla, así que el archivo
+// elegido puede pesar más que el límite del bucket (2 MB).
+export const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const AVATAR_ACCEPT = 'image/jpeg,image/png,image/webp';
+export const AVATAR_MAX_INPUT_BYTES = 15 * 1024 * 1024;
+export const AVATAR_SIZE = 512;
+
+// Teléfono: dígitos, espacios, +, -, paréntesis; al menos 7 caracteres.
+export const PHONE_PATTERN = /^[0-9+\-()\s]{7,}$/;

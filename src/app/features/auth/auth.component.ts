@@ -14,6 +14,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.component';
 import { BrandComponent } from '../../core/layout/brand.component';
+import { PHONE_PATTERN } from '../../core/config/constants';
 
 @Component({
   selector: 'app-auth',
@@ -237,7 +238,7 @@ export class AuthComponent {
     firstName: ['', [Validators.required]],
     lastName: ['', [Validators.required]],
     email: ['', [Validators.required, Validators.email]],
-    phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-()\s]{7,}$/)]],
+    phone: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]],
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
