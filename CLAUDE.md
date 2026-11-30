@@ -410,6 +410,13 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
 - **The SELECT policy is required for `remove()`.** Storage needs SELECT as well as DELETE to delete, and
   without it `remove()` silently deletes nothing. That is how two orphans were left in `property-photos`.
   Public reads (`getPublicUrl`) bypass RLS, because the buckets are public.
+- **Testing the policies in SQL.** Run the test as `authenticated` with `request.jwt.claims` set to the user. Run it
+  inside a `do` block that ends with `raise exception` carrying the results, so every write is rolled back.
+  - A plain `DELETE` on `storage.objects` fails with 42501 ("Use the Storage API instead"). The
+    `protect_objects_delete` trigger refuses it unless `storage.allow_delete_query` is `'true'`, which the Storage
+    API sets for its own deletes.
+  - To test a DELETE policy, set it locally with `set_config('storage.allow_delete_query', 'true', true)`.
+    Never set it outside a test that is rolled back.
 - **The policy names are historical.** The policies kept their `storage_*_auth` names because the MCP role
   (`postgres`) may create and alter policies on `storage.objects` but can't rename them: it doesn't own the
   table. The SELECT policy is `storage_select_editor`.
