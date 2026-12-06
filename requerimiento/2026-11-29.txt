@@ -1,0 +1,70 @@
+
+
+/***************************************************************************************************
+Componente /quebec-city
+Lista de propiedades, se debe mostrar como tarjetas.
+Debe mostrar las propiedades como tarjetas, sin dividir la ventana.
+Debe mostrar las propiedades como tarjetas y el mapa, dividir la ventana.
+Debe mostrar las propiedades en el mapa, sin dividir la ventana.
+
+
+/***************************************************************************************************
+Componente /admin/
+Usuario Administrador: puede crear, consultar, modificar, eliminar(usuario inactivo), usuarios.
+Debe poder ver, consulatar todos los usuarios.
+Debe poder consultar la informacion de un usuarios.
+Debe poder modificar la informacion de un usuarios.
+Debe poder agregar un usuario nuevo.
+Debe poder cambiar el ROL de un usuario.
+Debe poder desactivar un usuarios: el usuario desactivado no podra ingresar a la aplicacion. Se debe mostrar un mensaje, indicando que el usuario esta desactivado y no tiene permiso para ingresar.
+
+
+/***************************************************************************************************
+Cliente: 
+Juan Manuel Perez Z.
+cliente-uno@mail.com
+client1234$
+
+/---------------------------------------------------------------------------------------------------
+Cliente: Administrador
+Bestia (Hank McCoy)
+usradmin@rentaree.com
+admin123
+
+/---------------------------------------------------------------------------------------------------
+Escaner-Cíclope:
+Scott (Cíclope) Summers
+ciclope@rentaree.com
+ciclope123
+8DWWG4EdZXZ8KK
+
+
+/***************************************************************************************************
+Componente /admin
+Usuario Administrador:
+Tab Usuarios:
+Debe mostrar la lista de usuarios en formato tarjeta, default.
+Debe mostrar la lista de usuarios en formato Lista.
+
+
+/***************************************************************************************************
+Componente /admin/
+Usuario Administrador:
+Al agregar o modificar la informacion de un usuario debe poder ver y cambiar su foto de perfil.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
