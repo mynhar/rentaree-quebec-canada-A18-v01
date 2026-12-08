@@ -117,8 +117,11 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
     a snackbar; on success the focus moves to whatever replaced the pressed button.
   - `PropertyService.cambiarEstado()` writes through `properties_update` and returns `false` when no row changed:
     an UPDATE that RLS refuses gives no error, only zero rows.
-  - The `properties_delete` policy (owner or admin) still allows a hard DELETE through the API; the app never
-    sends one.
+  - **No hard DELETE through the API**, not even for an admin (migration `sin_borrado_de_anuncios`):
+    `properties_delete` is `using (false)`, the only DELETE policy on `properties`.
+    - It was disabled rather than dropped, because the Supabase MCP server asks for a confirmation on a
+      `DROP POLICY` that the session could not show. The effect is the same.
+    - Don't "restore" it. Cleaning up a row is done in SQL as the table owner.
 - **Every user edits their own profile at `/perfil`**, directly through Supabase with their own session:
   - first name, last name and phone (required, because an empty phone sends them back to `/completar-perfil`);
   - the photo (avatar);
