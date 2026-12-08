@@ -26,7 +26,8 @@
     "publish": "Publicar",
     "skip": "Ir al contenido",
     "liveMap": "Mapa vivo",
-    "profile": "Mi perfil"
+    "profile": "Mi perfil",
+    "signIn": "Iniciar sesión"
   },
   "roles": {
     "cliente": "Cliente",
@@ -90,7 +91,8 @@
       "emailNotConfirmed": "Confirma tu correo antes de iniciar sesión.",
       "weakPassword": "La contraseña no cumple los requisitos.",
       "deactivated": "Esta cuenta está desactivada: no tiene permiso para ingresar a la aplicación. Para reactivarla, comuníquese con la administración de Rentaree."
-    }
+    },
+    "continue": "Inicia sesión o crea una cuenta para continuar."
   },
   "profile": {
     "complete": {
@@ -475,7 +477,10 @@
         "title": "Contacto",
         "email": "Enviar correo",
         "note": "Menciona el expediente {{expediente}} al escribir.",
-        "call": "Llamar"
+        "call": "Llamar",
+        "signInLead": "Inicia sesión para ver los datos de contacto del propietario y alquilar esta vivienda.",
+        "signIn": "Inicia sesión para alquilar",
+        "rent": "Alquilar"
       },
       "visit": {
         "title": "Visita de escaneo 3D",

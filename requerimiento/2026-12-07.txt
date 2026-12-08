@@ -1,0 +1,6 @@
+Mapa vivo. Debe poder ser visto sin estar logueado.
+Propiedades. Debe poder ser visto sin estar logueado.
+Para agregar una propiedad nueva, editarla e eliminarla, el usuario debe estar logeado.
+Para poder alquilar una propiedad el usuario debe estar logueado.
+
+

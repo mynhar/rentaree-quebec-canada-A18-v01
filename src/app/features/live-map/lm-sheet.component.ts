@@ -125,14 +125,20 @@ const CHIP: Record<PropertyStatus, string> = {
             </div>
           }
 
+          <!-- El contacto (el paso para alquilar) solo llega con sesión. -->
           <div class="sec">
             <h3 class="lb">{{ t('property.detail.contact.title') }}</h3>
-            <p class="kv"><span>{{ p.contact_first_name }} {{ p.contact_last_name }}</span></p>
-            @if (p.contact_phone) {
-              <p class="kv"><span>{{ t('property.detail.contact.call') }}</span><a class="tnum" [href]="'tel:' + p.contact_phone">{{ p.contact_phone }}</a></p>
-            }
-            @if (p.contact_email) {
-              <p class="kv"><span>{{ t('property.detail.contact.email') }}</span><a [href]="'mailto:' + p.contact_email">{{ p.contact_email }}</a></p>
+            @if (auth.isAuthenticated()) {
+              <p class="kv"><span>{{ p.contact_first_name }} {{ p.contact_last_name }}</span></p>
+              @if (p.contact_phone) {
+                <p class="kv"><span>{{ t('property.detail.contact.call') }}</span><a class="tnum" [href]="'tel:' + p.contact_phone">{{ p.contact_phone }}</a></p>
+              }
+              @if (p.contact_email) {
+                <p class="kv"><span>{{ t('property.detail.contact.email') }}</span><a [href]="'mailto:' + p.contact_email">{{ p.contact_email }}</a></p>
+              }
+            } @else {
+              <p class="note">{{ t('property.detail.contact.signInLead') }}</p>
+              <a mat-stroked-button class="entrar" routerLink="/auth" [queryParams]="{ volver: '/propiedad/' + p.id }">{{ t('property.detail.contact.signIn') }}</a>
             }
           </div>
         </div>
@@ -201,6 +207,7 @@ const CHIP: Record<PropertyStatus, string> = {
     .kv span { color: var(--ink3); }
     .kv span:only-child { color: var(--ink); font-weight: 600; }
     .kv a { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+    .entrar { width: 100%; margin-top: 10px; }
 
     /* Móvil: hoja inferior. */
     @media (max-width: 759px) {
@@ -214,7 +221,7 @@ const CHIP: Record<PropertyStatus, string> = {
 })
 export class LmSheetComponent {
   private readonly svc = inject(PropertyService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
 
   readonly property = input<PropertyCard | null>(null);
   /** Ficha completa (con las habitaciones); llega después de la tarjeta. */

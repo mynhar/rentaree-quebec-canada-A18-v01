@@ -9,9 +9,13 @@ import { AvatarComponent } from './avatar.component';
 import { BrandComponent } from './brand.component';
 
 /**
- * Barra de la app autenticada. No hay "shell": cada pantalla tras el login la
- * importa y la coloca ella misma. Composición de la referencia (marca · modos
- * subrayados · idioma · acción · usuario).
+ * Barra de la app. No hay "shell": cada pantalla tras el login la importa y la
+ * coloca ella misma. Composición de la referencia (marca · modos subrayados ·
+ * idioma · acción · usuario).
+ *
+ * Las pantallas públicas (carte vivante, listado, ficha) la muestran también
+ * sin sesión: los dos modos públicos y "Se connecter", que vuelve a la página
+ * actual tras entrar (?volver=). La marca lleva entonces a la landing.
  *
  * Móvil primero: por debajo de 760px los modos bajan a una barra inferior fija,
  * al alcance del pulgar, con el inset del indicador de inicio de iOS.
@@ -31,32 +35,30 @@ import { BrandComponent } from './brand.component';
       <a class="skip" href="#main">{{ t('nav.skip') }}</a>
 
       <header class="top">
-        <app-brand link="/mapa" [tagline]="true" />
+        <app-brand [link]="auth.isAuthenticated() ? '/mapa' : '/'" [tagline]="true" />
 
-        @if (auth.isAuthenticated()) {
-          <nav class="modes" [attr.aria-label]="t('nav.main')">
-            <a routerLink="/mapa" routerLinkActive="on">
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
-              {{ t('nav.liveMap') }}
+        <nav class="modes" [attr.aria-label]="t('nav.main')">
+          <a routerLink="/mapa" routerLinkActive="on">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+            {{ t('nav.liveMap') }}
+          </a>
+          <a routerLink="/quebec-city" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+            {{ t('nav.properties') }}
+          </a>
+          @if (isScanner()) {
+            <a routerLink="/escaner" routerLinkActive="on">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="m12 7 4.5 2.5v5L12 17l-4.5-2.5v-5z"/></svg>
+              {{ t('nav.scans') }}
             </a>
-            <a routerLink="/quebec-city" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
-              {{ t('nav.properties') }}
+          }
+          @if (isAdmin()) {
+            <a routerLink="/admin" routerLinkActive="on">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+              {{ t('nav.admin') }}
             </a>
-            @if (isScanner()) {
-              <a routerLink="/escaner" routerLinkActive="on">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="m12 7 4.5 2.5v5L12 17l-4.5-2.5v-5z"/></svg>
-                {{ t('nav.scans') }}
-              </a>
-            }
-            @if (isAdmin()) {
-              <a routerLink="/admin" routerLinkActive="on">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
-                {{ t('nav.admin') }}
-              </a>
-            }
-          </nav>
-        }
+          }
+        </nav>
 
         <span class="spacer"></span>
 
@@ -85,37 +87,44 @@ import { BrandComponent } from './brand.component';
             <a mat-menu-item routerLink="/quebec-city/nueva">{{ t('nav.newProperty') }}</a>
             <button mat-menu-item type="button" (click)="salir()">{{ t('nav.signOut') }}</button>
           </mat-menu>
+        } @else {
+          <a mat-flat-button routerLink="/auth" [queryParams]="{ volver: router.url }" class="entrar">{{ t('nav.signIn') }}</a>
         }
       </header>
 
-      @if (auth.isAuthenticated()) {
-        <nav class="tabbar" [attr.aria-label]="t('nav.main')">
-          <a routerLink="/mapa" routerLinkActive="on">
-            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
-            <span>{{ t('nav.liveMap') }}</span>
+      <nav class="tabbar" [attr.aria-label]="t('nav.main')">
+        <a routerLink="/mapa" routerLinkActive="on">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+          <span>{{ t('nav.liveMap') }}</span>
+        </a>
+        <a routerLink="/quebec-city" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+          <span>{{ t('nav.properties') }}</span>
+        </a>
+        @if (isScanner()) {
+          <a routerLink="/escaner" routerLinkActive="on">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="m12 7 4.5 2.5v5L12 17l-4.5-2.5v-5z"/></svg>
+            <span>{{ t('nav.scans') }}</span>
           </a>
-          <a routerLink="/quebec-city" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
-            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
-            <span>{{ t('nav.properties') }}</span>
+        }
+        @if (isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="on">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>{{ t('nav.admin') }}</span>
           </a>
-          @if (isScanner()) {
-            <a routerLink="/escaner" routerLinkActive="on">
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="m12 7 4.5 2.5v5L12 17l-4.5-2.5v-5z"/></svg>
-              <span>{{ t('nav.scans') }}</span>
-            </a>
-          }
-          @if (isAdmin()) {
-            <a routerLink="/admin" routerLinkActive="on">
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
-              <span>{{ t('nav.admin') }}</span>
-            </a>
-          }
+        }
+        @if (auth.isAuthenticated()) {
           <a routerLink="/quebec-city/nueva" routerLinkActive="on">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
             <span>{{ t('nav.publish') }}</span>
           </a>
-        </nav>
-      }
+        } @else {
+          <a routerLink="/auth" [queryParams]="{ volver: router.url }">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <span>{{ t('nav.signIn') }}</span>
+          </a>
+        }
+      </nav>
     </ng-container>
   `,
   styles: [`
@@ -162,7 +171,7 @@ import { BrandComponent } from './brand.component';
 
     @media (max-width: 759px) {
       .top { gap: 10px; }
-      .modes, .new, .me__txt { display: none; }
+      .modes, .new, .me__txt, .entrar { display: none; }
       .tabbar {
         position: fixed; inset: auto 0 0 0; z-index: var(--z-top);
         display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
@@ -191,7 +200,7 @@ import { BrandComponent } from './brand.component';
 })
 export class AppHeaderComponent {
   readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
+  readonly router = inject(Router);
 
   readonly isAdmin = computed(() => this.auth.role() === 'administrador');
   readonly isScanner = computed(() => this.auth.role() === 'escaner' || this.isAdmin());

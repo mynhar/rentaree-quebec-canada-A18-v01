@@ -26,7 +26,8 @@
     "publish": "Publish",
     "skip": "Skip to content",
     "liveMap": "Live map",
-    "profile": "My profile"
+    "profile": "My profile",
+    "signIn": "Sign in"
   },
   "roles": {
     "cliente": "Client",
@@ -90,7 +91,8 @@
       "emailNotConfirmed": "Confirm your email before signing in.",
       "weakPassword": "The password does not meet the requirements.",
       "deactivated": "This account is deactivated: you are not allowed to access the application. To have it reactivated, contact the Rentaree administration."
-    }
+    },
+    "continue": "Sign in or create an account to continue."
   },
   "profile": {
     "complete": {
@@ -475,7 +477,10 @@
         "title": "Contact",
         "email": "Send email",
         "note": "Mention file {{expediente}} when you write.",
-        "call": "Call"
+        "call": "Call",
+        "signInLead": "Sign in to see the owner's contact details and rent this home.",
+        "signIn": "Sign in to rent",
+        "rent": "Rent"
       },
       "visit": {
         "title": "3D scan visit",

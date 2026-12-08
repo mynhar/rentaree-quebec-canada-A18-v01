@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   FormBuilder,
@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTabsModule } from '@angular/material/tabs';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, rutaVolver } from '../../core/auth/auth.service';
 import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.component';
 import { BrandComponent } from '../../core/layout/brand.component';
 import { PHONE_PATTERN } from '../../core/config/constants';
@@ -48,6 +48,8 @@ import { PHONE_PATTERN } from '../../core/config/constants';
           <div class="main__lang"><app-language-switcher /></div>
 
           <div class="card box">
+            <!-- Llega desde algo que exige sesión (publicar, contactar para alquilar). -->
+            @if (destino()) { <p class="box__why">{{ t('auth.continue') }}</p> }
             <mat-tab-group
               [selectedIndex]="mode() === 'login' ? 0 : 1"
               (selectedIndexChange)="setMode($event === 0 ? 'login' : 'register')"
@@ -178,6 +180,7 @@ import { PHONE_PATTERN } from '../../core/config/constants';
     .main__in { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
     .main__lang { display: flex; justify-content: flex-end; }
     .box { padding: 6px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+    .box__why { padding-top: 16px; font-size: var(--fs-sm); color: var(--ink2); }
 
     .form { display: flex; flex-direction: column; gap: 6px; padding-top: 22px; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -204,6 +207,13 @@ export class AuthComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /**
+   * ?volver=: la página que pidió entrar (publicar, editar, contactar para
+   * alquilar). Tras entrar se vuelve a ella; sin una ruta válida, a /mapa.
+   */
+  readonly volver = input<string>();
+  readonly destino = computed(() => rutaVolver(this.volver()));
 
   readonly mode = signal<'login' | 'register'>('login');
   readonly busy = signal(false);
@@ -267,7 +277,7 @@ export class AuthComponent {
       // Segunda capa: un perfil inactivo cuyo ban faltara también se rechaza.
       await this.auth.loadProfile(data.user.id);
       if (this.auth.cuentaDesactivada()) return;
-      await this.router.navigate(['/mapa']);
+      await this.irAlDestino();
     });
   }
 
@@ -288,7 +298,7 @@ export class AuthComponent {
       if (error) return this.showError(error.message);
 
       if (data.session) {
-        await this.router.navigate(['/mapa']);
+        await this.irAlDestino();
       } else {
         this.mode.set('login');
         this.noticeKey.set('auth.register.confirmEmail');
@@ -299,12 +309,19 @@ export class AuthComponent {
   async google(): Promise<void> {
     this.clearMessages();
     this.busy.set(true);
-    const { error } = await this.auth.signInWithGoogle();
+    const { error } = await this.auth.signInWithGoogle(this.destino());
     if (error) {
       this.showError(error.message);
       this.busy.set(false);
     }
     // Si no hay error, el navegador redirige a Google.
+  }
+
+  private async irAlDestino(): Promise<void> {
+    // Descarta una vuelta guardada para Google que no llegó a usarse: aquí
+    // manda el ?volver= de esta página.
+    this.auth.tomarVolver();
+    await this.router.navigateByUrl(this.destino() ?? '/mapa');
   }
 
   private async run(fn: () => Promise<void>): Promise<void> {

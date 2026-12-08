@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
 import { SupabaseService } from '../../core/supabase/supabase.service';
 import {
   CaProvince,
@@ -30,6 +31,26 @@ function distanceKm(
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
+type CamposContacto = 'contact_first_name' | 'contact_last_name' | 'contact_phone' | 'contact_email';
+
+/**
+ * Una propiedad tal como la lee cualquiera. El contacto solo llega con sesión:
+ * ver al propietario es el paso para alquilar, y alquilar exige estar
+ * conectado. La base lo impone (migración lectura_publica_anon: anon no tiene
+ * SELECT sobre esas cuatro columnas).
+ */
+export type PropertyPublica = Omit<Property, CamposContacto> & Partial<Pick<Property, CamposContacto>>;
+
+/**
+ * Columnas que puede pedir un visitante sin sesión: todas menos el contacto.
+ * Es la misma lista que la concesión a anon de esa migración, y cambian juntas;
+ * con "*" PostgREST pediría también el contacto y la base negaría la consulta.
+ */
+const COLUMNAS_PUBLICAS =
+  'id, expediente, owner_id, property_type, status, title, description, price, currency, ' +
+  'bedrooms, bathrooms, area, area_unit, unit_number, street, city, province, postal_code, ' +
+  'country, neighbourhood, latitude, longitude, scanned_by, created_at, updated_at';
+
 export interface PropertyCardMedia {
   storage_path: string | null;
   media_type: MediaType;
@@ -38,7 +59,7 @@ export interface PropertyCardMedia {
   embed_url: string | null;
 }
 
-export interface PropertyCard extends Property {
+export interface PropertyCard extends PropertyPublica {
   property_media?: PropertyCardMedia[];
   /**
    * Solo los ids: basta para saber cuántas habitaciones se midieron en el
@@ -48,8 +69,8 @@ export interface PropertyCard extends Property {
   property_dimensions?: { id: string }[];
 }
 
-/** Propiedad completa para la ficha: con medios y dimensiones. */
-export interface PropertyDetail extends Property {
+/** Propiedad completa para la ficha: con medios y dimensiones (y el contacto, con sesión). */
+export interface PropertyDetail extends PropertyPublica {
   property_media: PropertyMedia[];
   property_dimensions: PropertyDimension[];
 }
@@ -96,12 +117,21 @@ export interface NewPropertyInput {
 @Injectable({ providedIn: 'root' })
 export class PropertyService {
   private readonly sb = inject(SupabaseService).client;
+  private readonly auth = inject(AuthService);
+
+  /**
+   * Columnas de properties según haya sesión. Las rutas públicas esperan a la
+   * sesión (publicGuard), así que al consultar ya se sabe si la hay.
+   */
+  private columnas(): string {
+    return this.auth.isAuthenticated() ? '*' : COLUMNAS_PUBLICAS;
+  }
 
   /** Busca propiedades aplicando los filtros. RLS ya limita lo visible. */
   async search(filters: PropertyFilters, userId: string | null): Promise<PropertyCard[]> {
     let q = this.sb
       .from('properties')
-      .select('*, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)')
+      .select(`${this.columnas()}, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)`)
       .order('created_at', { ascending: false });
 
     if (filters.onlyMine && userId) {
@@ -122,7 +152,7 @@ export class PropertyService {
 
     const { data, error } = await q;
     if (error) throw error;
-    return (data ?? []) as PropertyCard[];
+    return (data ?? []) as unknown as PropertyCard[];
   }
 
   /**
@@ -136,14 +166,14 @@ export class PropertyService {
   ): Promise<PropertyCard[]> {
     const { data, error } = await this.sb
       .from('properties')
-      .select('*, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)')
+      .select(`${this.columnas()}, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)`)
       .eq('status', 'disponible')
       .neq('id', property.id)
       .order('created_at', { ascending: false })
       .limit(cap);
     if (error) throw error;
 
-    const rows = (data ?? []) as PropertyCard[];
+    const rows = (data ?? []) as unknown as PropertyCard[];
     const { latitude: lat, longitude: lng } = property;
     if (lat == null || lng == null) return rows;
     return rows
@@ -170,11 +200,11 @@ export class PropertyService {
   async getById(id: string): Promise<PropertyDetail | null> {
     const { data, error } = await this.sb
       .from('properties')
-      .select('*, property_media(*), property_dimensions(*)')
+      .select(`${this.columnas()}, property_media(*), property_dimensions(*)`)
       .eq('id', id)
       .maybeSingle();
     if (error) throw error;
-    return (data as PropertyDetail | null) ?? null;
+    return (data as unknown as PropertyDetail | null) ?? null;
   }
 
   /**

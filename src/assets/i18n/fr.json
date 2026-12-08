@@ -26,7 +26,8 @@
     "publish": "Publier",
     "skip": "Aller au contenu",
     "liveMap": "Carte vivante",
-    "profile": "Mon profil"
+    "profile": "Mon profil",
+    "signIn": "Se connecter"
   },
   "roles": {
     "cliente": "Client",
@@ -90,7 +91,8 @@
       "emailNotConfirmed": "Confirmez votre courriel avant de vous connecter.",
       "weakPassword": "Le mot de passe ne respecte pas les exigences.",
       "deactivated": "Ce compte est désactivé : vous n'avez pas l'autorisation d'accéder à l'application. Pour le réactiver, communiquez avec l'administration de Rentaree."
-    }
+    },
+    "continue": "Connectez-vous ou créez un compte pour continuer."
   },
   "profile": {
     "complete": {
@@ -475,7 +477,10 @@
         "title": "Contact",
         "email": "Envoyer un courriel",
         "note": "Mentionnez le dossier {{expediente}} dans votre message.",
-        "call": "Appeler"
+        "call": "Appeler",
+        "signInLead": "Connectez-vous pour voir les coordonnées du propriétaire et louer ce logement.",
+        "signIn": "Se connecter pour louer",
+        "rent": "Louer"
       },
       "visit": {
         "title": "Visite de numérisation 3D",

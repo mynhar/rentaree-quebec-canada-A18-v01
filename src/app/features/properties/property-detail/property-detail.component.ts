@@ -238,12 +238,19 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
           </div>
 
           <div class="side">
+            <!-- Alquilar empieza por contactar, y eso exige sesión: sin ella la
+                 base ni siquiera entrega el contacto (anon no lee esas columnas). -->
             <aside class="card contact">
               <span class="eyebrow eyebrow--muted">{{ tr('property.detail.contact.title') }}</span>
-              <p class="contact__name">{{ p.contact_first_name }} {{ p.contact_last_name }}</p>
-              <a mat-flat-button class="contact__btn" [href]="'tel:' + p.contact_phone">{{ p.contact_phone }}</a>
-              <a mat-stroked-button class="contact__btn" [href]="'mailto:' + p.contact_email">{{ tr('property.detail.contact.email') }}</a>
-              <p class="contact__note">{{ tr('property.detail.contact.note', { expediente: p.expediente }) }}</p>
+              @if (auth.isAuthenticated()) {
+                <p class="contact__name">{{ p.contact_first_name }} {{ p.contact_last_name }}</p>
+                <a mat-flat-button class="contact__btn" [href]="'tel:' + p.contact_phone">{{ p.contact_phone }}</a>
+                <a mat-stroked-button class="contact__btn" [href]="'mailto:' + p.contact_email">{{ tr('property.detail.contact.email') }}</a>
+                <p class="contact__note">{{ tr('property.detail.contact.note', { expediente: p.expediente }) }}</p>
+              } @else {
+                <p class="contact__lead">{{ tr('property.detail.contact.signInLead') }}</p>
+                <a mat-flat-button class="contact__btn" routerLink="/auth" [queryParams]="{ volver: aqui() }">{{ tr('property.detail.contact.signIn') }}</a>
+              }
             </aside>
 
             <!-- Visita de escaneo (fecha/hora + escáner). RLS decide si se ve. -->
@@ -297,10 +304,15 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
       </main>
 
       <!-- Móvil: el teléfono siempre a mano (la ficha es larga). Sustituye a la
-           barra de pestañas mientras se está en la ficha (ver styles.scss). -->
+           barra de pestañas mientras se está en la ficha (ver styles.scss).
+           Sin sesión, "Louer" lleva a entrar y vuelve aquí. -->
       <div class="callbar own-bar">
         <p class="price tnum">{{ price() }} <small>{{ tr('property.perMonth') }}</small></p>
-        <a mat-flat-button [href]="'tel:' + p.contact_phone">{{ tr('property.detail.contact.call') }}</a>
+        @if (auth.isAuthenticated()) {
+          <a mat-flat-button [href]="'tel:' + p.contact_phone">{{ tr('property.detail.contact.call') }}</a>
+        } @else {
+          <a mat-flat-button routerLink="/auth" [queryParams]="{ volver: aqui() }">{{ tr('property.detail.contact.rent') }}</a>
+        }
       </div>
     }
     </ng-container>
@@ -379,6 +391,7 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
     .contact__name { font-family: var(--serif); font-size: var(--fs-h3); font-weight: 600; margin-bottom: var(--s2); }
     .contact__btn { width: 100%; height: 48px; }
     .contact__note { font-size: var(--fs-xs); color: var(--ink3); margin-top: var(--s1); }
+    .contact__lead { font-size: var(--fs-sm); color: var(--ink2); margin-bottom: var(--s2); }
     .visit { background: var(--espresso); color: var(--cream); border-radius: var(--r); padding: var(--s5); }
     .visit .eyebrow { color: var(--bronze-l); margin-bottom: var(--s3); }
     .visit dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s4); margin: 0; }
@@ -411,7 +424,7 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
 export class PropertyDetailComponent implements OnInit {
   private readonly svc = inject(PropertyService);
   private readonly scan = inject(ScanService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
 
   private readonly viewer = viewChild<ElementRef<HTMLElement>>('viewer');
@@ -428,6 +441,8 @@ export class PropertyDetailComponent implements OnInit {
 
   readonly property = signal<PropertyDetail | null>(null);
   readonly loading = signal(true);
+  /** Esta ficha, para volver a ella tras entrar (?volver=). */
+  readonly aqui = computed(() => `/propiedad/${this.property()?.id ?? ''}`);
   readonly tab = signal<View>('fotos');
   readonly photoIndex = signal(0);
   /** Habitación resaltada (índice en property_dimensions): tabla ↔ maqueta. */
@@ -588,11 +603,14 @@ export class PropertyDetailComponent implements OnInit {
         const v = this.views();
         this.tab.set(v.includes('tour') ? 'tour' : v[0] ?? 'fotos');
 
-        // Visita de escaneo del propietario (RLS decide si es visible).
-        try {
-          this.visit.set(await this.scan.getVisitForProperty(p.id));
-        } catch {
-          this.visit.set(null);
+        // Visita de escaneo del propietario (RLS decide si es visible). Un
+        // visitante sin sesión no ve ninguna: ni se pregunta.
+        if (this.auth.isAuthenticated()) {
+          try {
+            this.visit.set(await this.scan.getVisitForProperty(p.id));
+          } catch {
+            this.visit.set(null);
+          }
         }
 
         // Propiedades cercanas disponibles.

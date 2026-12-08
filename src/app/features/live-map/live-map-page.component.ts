@@ -47,7 +47,8 @@ const ESPERA_RECARGA = 600;
 let canales = 0;
 
 /**
- * Carte vivante: la pantalla de entrada tras el login. Es la "Carte vivante"
+ * Carte vivante: la pantalla de entrada tras el login, y pública (también la
+ * ve un visitante sin sesión, con los anuncios disponibles). Es la "Carte vivante"
  * de la referencia (agencia-inmobiliaria, #map) sobre el mapa real de Quebec:
  * mapa a sangre con las piezas flotando encima.
  *
@@ -523,8 +524,9 @@ export class LiveMapPageComponent implements OnInit, OnDestroy {
       const uid = this.auth.session()?.user?.id ?? null;
       const [props, reqs] = await Promise.all([
         this.svc.search(EMPTY_FILTERS, uid),
-        // "Aujourd'hui" es secundario: si falla, el mapa sigue.
-        this.scans.listRequests().catch(() => [] as ScanRequestFull[]),
+        // "Aujourd'hui" es secundario: si falla, el mapa sigue. Sin sesión no
+        // hay visitas que ver (RLS no da ninguna a anon): ni se piden.
+        uid ? this.scans.listRequests().catch(() => [] as ScanRequestFull[]) : ([] as ScanRequestFull[]),
       ]);
       this.propiedades.set(props);
       this.solicitudes.set(reqs);

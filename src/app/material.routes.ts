@@ -11,6 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_SNACK_BAR_DEFAULT_OPTIONS, MatSnackBar } from '@angular/material/snack-bar';
 import { authGuard } from './core/guards/auth.guard';
+import { publicGuard } from './core/guards/public.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { LanguageService, LOCALES } from './core/i18n/language.service';
 import { LocalDateAdapter } from './core/util/local-date-adapter';
@@ -66,16 +67,19 @@ export const MATERIAL_ROUTES: Routes = [
             (m) => m.CompleteProfileComponent,
           ),
       },
+      // Públicas: la carte vivante, el listado y la ficha se ven sin sesión (la
+      // base las abre al rol anon, sin el contacto). Publicar, editar y alquilar
+      // (ver el contacto) exigen sesión.
       {
         // Carte vivante: la pantalla de entrada tras el login.
         path: 'mapa',
-        canActivate: [authGuard],
+        canActivate: [publicGuard],
         loadComponent: () =>
           import('./features/live-map/live-map-page.component').then((m) => m.LiveMapPageComponent),
       },
       {
         path: 'quebec-city',
-        canActivate: [authGuard],
+        canActivate: [publicGuard],
         loadComponent: () =>
           import('./features/properties/quebec-city/quebec-city.component').then(
             (m) => m.QuebecCityComponent,
@@ -91,7 +95,7 @@ export const MATERIAL_ROUTES: Routes = [
       },
       {
         path: 'propiedad/:id',
-        canActivate: [authGuard],
+        canActivate: [publicGuard],
         loadComponent: () =>
           import('./features/properties/property-detail/property-detail.component').then(
             (m) => m.PropertyDetailComponent,

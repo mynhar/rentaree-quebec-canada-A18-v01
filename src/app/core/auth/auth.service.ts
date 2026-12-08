@@ -13,6 +13,20 @@ export interface SignUpData {
   phone: string;
 }
 
+/**
+ * Ruta a la que volver tras entrar, guardada antes de ir a Google: el regreso
+ * de OAuth llega siempre a /mapa (la que está en la lista de Supabase Auth).
+ */
+const CLAVE_VOLVER = 'rentaree.volver';
+
+/**
+ * La ruta de ?volver= si es una ruta interna de la app; si no, null. Descarta
+ * URLs absolutas y "//otro.sitio" (redirección abierta) y la propia /auth.
+ */
+export function rutaVolver(v: string | null | undefined): string | null {
+  return v && /^\/(?![/\\])/.test(v) && !/^\/auth(?:[/?#]|$)/.test(v) ? v : null;
+}
+
 /** Intervalo mínimo entre comprobaciones del perfil al volver a la pestaña. */
 const COMPROBAR_CADA = 60_000;
 
@@ -130,7 +144,11 @@ export class AuthService {
     return this.sb.auth.signInWithPassword({ email, password });
   }
 
-  signInWithGoogle() {
+  /** `volver`: la ruta a la que llevarlo al regresar (ver publicGuard). */
+  signInWithGoogle(volver?: string | null) {
+    const ruta = rutaVolver(volver);
+    if (ruta) sessionStorage.setItem(CLAVE_VOLVER, ruta);
+    else sessionStorage.removeItem(CLAVE_VOLVER);
     return this.sb.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -140,7 +158,15 @@ export class AuthService {
     });
   }
 
+  /** La ruta guardada antes de ir a Google, una sola vez (la consume publicGuard). */
+  tomarVolver(): string | null {
+    const ruta = sessionStorage.getItem(CLAVE_VOLVER);
+    sessionStorage.removeItem(CLAVE_VOLVER);
+    return rutaVolver(ruta);
+  }
+
   async signOut(): Promise<void> {
+    sessionStorage.removeItem(CLAVE_VOLVER);
     await this.sb.auth.signOut();
     this.profile.set(null);
     this.session.set(null);

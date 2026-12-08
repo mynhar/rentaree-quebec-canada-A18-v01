@@ -28,21 +28,35 @@ section), for the user administration that needs the `service_role` key.
 
 **Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
-There is no app shell: the authenticated nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each post-login screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new authenticated screen must add `AppHeaderComponent` to its `imports`.
-Its account menu (the avatar button, also shown on mobile) leads to `/perfil`.
+There is no app shell: the app nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each app screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new app screen must add `AppHeaderComponent` to its `imports`.
+Its account menu (the avatar button, also shown on mobile) leads to `/perfil`. On the public screens a visitor with
+no session sees the two public modes and a "Se connecter" link (`/auth?volver=<current url>`) instead of the account
+menu and "Publier"; the brand then leads to the landing instead of `/mapa`.
 [avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo; the header,
 `/perfil` and the admin's `user-dialog` all use it. The order is: their own photo (`avatar_path`), then their
 Google photo (`provider_avatar_url`), then their initials. Its `src` input overrides all three with a preview
 that is not saved yet (the admin dialog's chosen photo). It is decorative
 (`aria-hidden`), so whoever places it shows the name next to it in text.
 
-**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). Protected routes attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
+**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). **Public routes** (`/mapa`, `/quebec-city`, `/propiedad/:id`) attach `publicGuard`; protected routes (publishing, editing,
+`/perfil`…) attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
 OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's redirect allowlist must include `/mapa`.
+
+**Coming back after sign-in (`?volver=`).** `authGuard`/`roleGuard` send a visitor to `/auth?volver=<the url they asked
+for>`, and the contact and "Se connecter" links do the same. The auth screen then says why it is asking
+(`auth.continue`) and returns there after a password sign-in or sign-up.
+- `rutaVolver()` in [auth.service.ts](src/app/core/auth/auth.service.ts) accepts only an internal path: no `//host`, no
+  absolute URL, not `/auth` itself. Anything else falls back to `/mapa`.
+- Google always comes back to `/mapa` (the allowlisted URL). So `signInWithGoogle(volver)` keeps the path in
+  `sessionStorage`, and `publicGuard` consumes it once the session exists (`tomarVolver()`).
 
 **`core/` = cross-cutting singletons, `features/` = routed screens.**
 - [core/supabase/supabase.service.ts](src/app/core/supabase/supabase.service.ts) — single `SupabaseClient` (PKCE flow, `detectSessionInUrl` for OAuth redirects). Everything else reaches Supabase through `inject(SupabaseService).client`.
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
-- [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth`) and `roleGuard(allowed[])` factory (session + role check → `/mapa`). Both `await auth.whenReady()` first.
+- [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth?volver=`), `roleGuard(allowed[])` factory (session + role check → `/mapa`) and `publicGuard` (no session needed). All three `await auth.whenReady()` first.
+  `publicGuard` waits so that a public screen never paints the visitor view and then swaps it, and so that
+  `PropertyService` already knows which columns to ask for. On the initial navigation it also sends a deactivated
+  account to `/auth` (it used to be `authGuard`'s job on `/mapa`) and applies the Google `volver`.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
 - [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`,
   `fotos-perfil.service.ts` (profile photo in Storage, shared by `/perfil` and the admin dialog; see Storage).
@@ -71,6 +85,8 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
 - A session that still exists (token alive, or ban missing) is caught by `loadProfile()`: when `profile.active`
   is false it signs out with `scope: 'local'` and sets the `cuentaDesactivada` signal, which the auth screen shows.
   `loadProfile()` runs on sign-in, on every auth event, and again when the tab becomes visible (at most once a minute).
+- On a public route, `publicGuard` sends it to `/auth` on the initial navigation (Google's return, or a page load
+  that `loadProfile()` just expelled). After that, `expulsar()` navigates there itself.
 
 ## Business rules (do not break)
 
@@ -84,6 +100,15 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   save, `ALLOWED` in [safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts) gates the iframe. Angular blocks
   external iframe `[src]` by design — do not blanket-bypass it.
 - Roles: **Cliente** (default on sign-up) → **Escáner** → **Administrador**.
+- **Browsing is public; acting needs a session** (requirement of 2026-12-07):
+  - The Carte vivante, the listing and a property's page are seen without signing in: the `disponible` listings,
+    with their photos, tour and measured rooms.
+  - Publishing, editing and deleting a property need a session. The `anon` role has no write privileges and no
+    write policy (migration `lectura_publica_anon`).
+  - **Renting means contacting the owner, so it needs a session.** The database never gives the four `contact_*`
+    columns to `anon`. Without a session, the contact card, the map sheet and the mobile call bar ("Louer") lead to
+    `/auth?volver=/propiedad/<id>`.
+  - There is no delete button in the app yet; the `properties_delete` policy (owner or admin) already exists.
 - **Every user edits their own profile at `/perfil`**, directly through Supabase with their own session:
   - first name, last name and phone (required, because an empty phone sends them back to `/completar-perfil`);
   - the photo (avatar);
@@ -267,7 +292,8 @@ so in a note. The Matterport tour stays a separate tab.
   which also neutralises the `z-index` stacking context of the active `mat-tab` body.
 - **Teardown.** `ngOnDestroy` disposes every geometry, material and texture.
 
-**Carte vivante** ([features/live-map/](src/app/features/live-map/), route `/mapa`, the post-login landing).
+**Carte vivante** ([features/live-map/](src/app/features/live-map/), route `/mapa`, the post-login landing, public).
+A visitor without a session sees the available listings; the sheet's contact asks them to sign in.
 Its layout follows the owner's reference (`agencia-inmobiliaria`, `#map`): a full-bleed map with floating `.glass`
 panels. The reference's village is a fictional Three.js scene; here it is the real city in MapLibre, with the
 liberty style's 3D buildings from zoom 14.
@@ -297,7 +323,8 @@ liberty style's 3D buildings from zoom 14.
 - **Keyboard shortcuts** are bound on `<main>` only, so they never fire while focus is elsewhere (WCAG 2.1.4):
   - 1–9 pick a property; O = overview; Z/X zoom; Q/E rotate; T = tour; N = light; Esc closes;
   - each city gets a free first-letter key.
-- Data is `search(EMPTY_FILTERS)` + `listRequests()`, narrowed by RLS like everywhere else.
+- Data is `search(EMPTY_FILTERS)` + `listRequests()`, narrowed by RLS like everywhere else. Without a session,
+  `listRequests()` is skipped.
 - **Live updates (Supabase Realtime).** The page subscribes to Postgres Changes on `properties`,
   `property_media` and `scan_requests`.
   - **An event is a signal, never data.** It schedules one debounced reload (600 ms) through the normal API,
@@ -377,13 +404,31 @@ Realtime publication (`supabase_realtime`): `properties`, `property_media`, `sca
 because Realtime filters each subscriber's events with it.
 Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
 
+**Visitors without a session (`anon`, migration `lectura_publica_anon`).** Every policy before it targets
+`authenticated` only, so the restrictive `*_solo_activos` ones don't apply to `anon`.
+- **Reading.** `properties_select_publico` lets `anon` read `status = 'disponible'`.
+  `media_select_publico` and `dimensions_select_publico` let it read the media and rooms of those properties. They
+  use an inline `exists` on `properties`, which goes through `anon`'s own policy, not the `private` helpers.
+- **No contact.** On `properties`, `anon` has a *column* grant: every column but `contact_*`. So `select=*` as
+  `anon` fails with 42501, and `PropertyService` asks for `COLUMNAS_PUBLICAS` when there is no session (`*` when
+  there is one).
+  - That list and the grant must change together.
+  - **A new column of `properties` is not readable by `anon` until it is added to the grant.**
+  - Realtime filters each event's columns with `has_column_privilege`, so `anon` never receives the contact there
+    either.
+- **No writing.** `anon` has no INSERT/UPDATE/DELETE/TRUNCATE on `properties`, `property_media`,
+  `property_dimensions` and `scan_requests`, and no write policy on them.
+- `anon` keeps table SELECT on `scan_requests` and `profiles`, but no policy gives it a row. The app doesn't even
+  ask for them without a session (the map's "Aujourd'hui" visits, the detail's scan visit).
+- Photos load for visitors because the buckets are public (`getPublicUrl`).
+
 **Functions and the API surface** (migrations `seguridad_funciones_trigger`, `expediente_counters_sin_acceso`,
 `funciones_rls_privadas` and `pg_trgm_a_extensions`). PostgREST publishes every function in `public` at
 `/rest/v1/rpc/<name>` for whoever holds EXECUTE, so:
 - **RLS helpers live in the `private` schema**, which the API doesn't expose: `private.is_admin()`,
   `is_active()`, `has_role()`, `can_edit_property()`, `can_view_property()` and `can_edit_property_path()`.
   `authenticated` keeps USAGE and EXECUTE, because RLS, Realtime and Storage evaluate the policies with that
-  role. `anon` has neither: no policy targets it.
+  role. `anon` has neither: its policies (below) don't call them.
   - Policies reference a function by OID, so they survive a schema move. **Function bodies reference it by
     name**, so a new helper calls `private.x()` with the schema written out.
   - The `SECURITY DEFINER` ones have to stay that way. `is_admin()` reads `profiles`, whose own policy calls
