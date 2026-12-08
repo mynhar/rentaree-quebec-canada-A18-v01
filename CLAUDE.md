@@ -410,6 +410,21 @@ adding its subkey by hand in all three files.
 - **The UI is trilingual (see i18n below); the code is Spanish.** Identifiers, comments, route paths (`/completar-perfil`, `/escaner`) and DB enum values (`cliente`, `disponible`) stay in Spanish. Match the surrounding language when editing a file — but never hard-code a user-visible string.
 - The app was built in numbered phases ("Fase 1…8"); some comments still reference them.
 
+## Hosting
+
+Vercel project `rentaree` (team `harold-mynhar-s-projects`), linked to GitHub: every push to `main` deploys to
+production.
+- **Domains.** `rentaree.ca` is the primary domain. `www.rentaree.ca` redirects to it (308), and `rentaree.vercel.app`
+  serves the same deployment.
+- **DNS lives in Vercel, not GoDaddy.** The domain is registered at GoDaddy, but its nameservers are
+  `ns1`/`ns2.vercel-dns.com`. Vercel holds the records (its automatic ALIAS for the apex and `*`) and the Let's Encrypt
+  certificate, which it renews itself. A DNS record (email, verification) is added in Vercel.
+- **The Vercel domain needs `zone: true`.** Linking it to the project left it at `false`, and Vercel's nameservers
+  refused every query for 16 hours. It was fixed on 2026-12-08 with `PATCH /v3/domains/rentaree.ca`
+  (`{"op":"update","zone":true}`) through the Vercel CLI (`vercel api`): no Vercel MCP tool makes that call.
+- **Supabase Auth** must keep `https://rentaree.ca` as its Site URL and `https://rentaree.ca/mapa` in its redirect
+  allowlist (see the post-login landing above).
+
 ## Supabase
 
 Project ref `tynndbmnxeuhqasyppnq`. URL and anon key are committed in [environment.ts](src/environments/environment.ts) / [environment.development.ts](src/environments/environment.development.ts) (the anon key is public by design; rely on Row Level Security for authorization). When changing tables, update both the DB and `database.types.ts`.
