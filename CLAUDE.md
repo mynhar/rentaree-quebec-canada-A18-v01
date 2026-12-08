@@ -111,7 +111,7 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
 - **Deleting a listing means withdrawing it, never deleting the row** (owner's decision, 2026-12-07), as users are
   deactivated rather than deleted.
   - Withdrawing sets `status = 'inactiva'`, shown as "Retirée" / "Withdrawn" / "Retirada". The listing leaves the
-    searches, the map and the visitors' view, but its owner and the admins still see it.
+    searches, the map and the visitors' view, but its owner, the admins and its assigned scanner still see it.
   - The detail page has "Retirer l'annonce" next to "Modifier" (`canEdit()`). It asks for an inline confirmation
     that takes focus. While withdrawn, a notice offers "Remettre en ligne" (back to `disponible`). Both answer with
     a snackbar; on success the focus moves to whatever replaced the pressed button.
@@ -148,6 +148,10 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
 - Assigning a scanner writes `properties.scanned_by` as well as `scan_requests.scanner_id` — that column
   is what grants the scanner edit rights through RLS, so the two must move together
   (`ScanService.assignScanner()`).
+  - It also grants read rights, whatever the status (`properties_select` and `can_view_property()`, migration
+    `lectura_escaner_asignado`): whoever can edit a property can read it.
+  - Without that, a withdrawn listing reached the scanner's panel as a visit with `properties: null`, and broke
+    it. `saveDimensions()` duplicated rooms too: its DELETE only reaches rows the user can see.
 - Because RLS is the authorization layer, the services intentionally issue **unscoped** queries
   (`listRequests()` selects all of `scan_requests`; `search()` narrows `properties` only by what the user
   chose — the "only mine" toggle, type, price, text — and otherwise by `status = 'disponible'`) and let the
