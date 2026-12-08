@@ -504,13 +504,23 @@
       "viewer": "Property viewer",
       "photoAltN": "Photo {{n}} of {{total}}",
       "tourBadge": "Scanned on site",
-      "openTour": "Open the tour"
+      "openTour": "Open the tour",
+      "retire": {
+        "action": "Withdraw listing",
+        "confirm": "Withdraw this listing? It will no longer appear in searches or on the map. Nothing is deleted: you can put it back online.",
+        "working": "Withdrawing…",
+        "doneTitle": "Listing withdrawn",
+        "doneText": "It no longer appears in searches or on the map. You can put it back online at any time.",
+        "republish": "Put back online",
+        "done": "Listing withdrawn.",
+        "republished": "Listing back online."
+      }
     },
     "status": {
       "borrador": "Draft",
       "disponible": "Available",
       "alquilada": "Rented",
-      "inactiva": "Inactive"
+      "inactiva": "Withdrawn"
     },
     "model": {
       "badge": "Measured dimensions",

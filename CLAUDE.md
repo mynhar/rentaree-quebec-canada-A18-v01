@@ -108,7 +108,17 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   - **Renting means contacting the owner, so it needs a session.** The database never gives the four `contact_*`
     columns to `anon`. Without a session, the contact card, the map sheet and the mobile call bar ("Louer") lead to
     `/auth?volver=/propiedad/<id>`.
-  - There is no delete button in the app yet; the `properties_delete` policy (owner or admin) already exists.
+- **Deleting a listing means withdrawing it, never deleting the row** (owner's decision, 2026-12-07), as users are
+  deactivated rather than deleted.
+  - Withdrawing sets `status = 'inactiva'`, shown as "Retirée" / "Withdrawn" / "Retirada". The listing leaves the
+    searches, the map and the visitors' view, but its owner and the admins still see it.
+  - The detail page has "Retirer l'annonce" next to "Modifier" (`canEdit()`). It asks for an inline confirmation
+    that takes focus. While withdrawn, a notice offers "Remettre en ligne" (back to `disponible`). Both answer with
+    a snackbar; on success the focus moves to whatever replaced the pressed button.
+  - `PropertyService.cambiarEstado()` writes through `properties_update` and returns `false` when no row changed:
+    an UPDATE that RLS refuses gives no error, only zero rows.
+  - The `properties_delete` policy (owner or admin) still allows a hard DELETE through the API; the app never
+    sends one.
 - **Every user edits their own profile at `/perfil`**, directly through Supabase with their own session:
   - first name, last name and phone (required, because an empty phone sends them back to `/completar-perfil`);
   - the photo (avatar);
@@ -561,6 +571,8 @@ screen became:
   - `mat-tab-group` viewer: photos, 3D tour, floor model, plan.
   - KPI strip and a measured-rooms `mat-table`; tapping a room focuses it in the model.
   - Sticky contact card on desktop, and a call bar on mobile.
+  - For the owner or an admin: "Retirer l'annonce" with an inline confirmation, and "Remettre en ligne" while
+    withdrawn.
 - **Form:** Material fields with `mat-error`, and a sticky save bar.
 - **Scanner:**
   - A KPI strip (next visit, to do, done).

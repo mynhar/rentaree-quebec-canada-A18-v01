@@ -504,13 +504,23 @@
       "viewer": "Visor de la propiedad",
       "photoAltN": "Foto {{n}} de {{total}}",
       "tourBadge": "Escaneada in situ",
-      "openTour": "Abrir el recorrido"
+      "openTour": "Abrir el recorrido",
+      "retire": {
+        "action": "Retirar el anuncio",
+        "confirm": "¿Retirar este anuncio? Dejará de aparecer en las búsquedas y en el mapa. No se borra nada: podrás volver a publicarlo.",
+        "working": "Retirando…",
+        "doneTitle": "Anuncio retirado",
+        "doneText": "Ya no aparece en las búsquedas ni en el mapa. Puedes volver a publicarlo cuando quieras.",
+        "republish": "Volver a publicar",
+        "done": "Anuncio retirado.",
+        "republished": "Anuncio publicado de nuevo."
+      }
     },
     "status": {
       "borrador": "Borrador",
       "disponible": "Disponible",
       "alquilada": "Alquilada",
-      "inactiva": "Inactiva"
+      "inactiva": "Retirada"
     },
     "model": {
       "badge": "Medidas reales",

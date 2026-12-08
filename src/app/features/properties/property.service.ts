@@ -303,6 +303,23 @@ export class PropertyService {
     return data as Property;
   }
 
+  /**
+   * Retira un anuncio ('inactiva') o lo vuelve a publicar ('disponible').
+   * "Eliminar" un anuncio es retirarlo: nunca se borra la fila, como a los
+   * usuarios se los desactiva. Decide properties_update (dueño o administrador).
+   * Devuelve false si no cambió ninguna fila: un UPDATE que RLS niega no da
+   * error, solo cero filas.
+   */
+  async cambiarEstado(id: string, status: PropertyStatus): Promise<boolean> {
+    const { data, error } = await this.sb
+      .from('properties')
+      .update({ status })
+      .eq('id', id)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
   /** Solicita la visita de escaneo 3D para una propiedad. */
   async requestScan(propertyId: string, requestedBy: string, notes?: string | null): Promise<void> {
     const { error } = await this.sb.from('scan_requests').insert({

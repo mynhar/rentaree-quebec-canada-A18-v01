@@ -1,7 +1,10 @@
-import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -14,6 +17,8 @@ import { FloorModelComponent } from './floor-model.component';
 import { SafeTourUrlPipe } from '../../../core/util/safe-url.pipe';
 import { propertyTypeKey } from '../../../core/config/constants';
 import { buildAddress, formatCAD, formatDateTime, formatNumber } from '../../../core/util/format';
+import { errorMessage } from '../../../core/util/errors';
+import { PropertyStatus } from '../../../core/models/database.types';
 
 type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
 
@@ -58,10 +63,40 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
           <div class="head__p">
             <p class="price tnum">{{ price() }} <small>{{ tr('property.perMonth') }}</small></p>
             @if (canEdit()) {
-              <a mat-stroked-button [routerLink]="['/propiedad', p.id, 'editar']">{{ tr('property.detail.edit') }}</a>
+              <div class="head__acts">
+                <a mat-stroked-button [routerLink]="['/propiedad', p.id, 'editar']">{{ tr('property.detail.edit') }}</a>
+                @if (p.status !== 'inactiva' && !confirmandoRetiro()) {
+                  <button #btnRetirar mat-button type="button" class="retirar" (click)="pedirRetiro()">{{ tr('property.detail.retire.action') }}</button>
+                }
+              </div>
             }
           </div>
         </header>
+
+        <!-- Eliminar un anuncio es retirarlo (status inactiva), nunca borrarlo:
+             se confirma aquí mismo, y mientras está retirado se avisa y se
+             ofrece volver a publicarlo. Solo lo ven el dueño y el administrador. -->
+        @if (canEdit()) {
+          @if (confirmandoRetiro()) {
+            <section class="retiro" aria-labelledby="retiro-t">
+              <p id="retiro-t" class="retiro__t" tabindex="-1" data-foco>{{ tr('property.detail.retire.confirm') }}</p>
+              <div class="retiro__a">
+                <button mat-button type="button" (click)="cancelarRetiro()" [disabled]="cambiando()">{{ tr('common.cancel') }}</button>
+                <button mat-flat-button type="button" (click)="retirar()" [disabled]="cambiando()">
+                  {{ cambiando() ? tr('property.detail.retire.working') : tr('property.detail.retire.action') }}
+                </button>
+              </div>
+            </section>
+          } @else if (p.status === 'inactiva') {
+            <section class="retiro" aria-labelledby="retiro-t">
+              <div class="retiro__t">
+                <h2 id="retiro-t" class="retiro__h" tabindex="-1" data-foco>{{ tr('property.detail.retire.doneTitle') }}</h2>
+                <p class="retiro__p">{{ tr('property.detail.retire.doneText') }}</p>
+              </div>
+              <button mat-stroked-button type="button" (click)="republicar()" [disabled]="cambiando()">{{ tr('property.detail.retire.republish') }}</button>
+            </section>
+          }
+        }
 
         <!-- Visor: cada vista se crea solo al abrir su pestaña (matTabContent). -->
         <section #viewer class="viewer">
@@ -328,7 +363,15 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
     .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s3) var(--s5); }
     .head h1 { font-size: var(--fs-h1); font-weight: 500; margin-top: var(--s2); }
     .addr { color: var(--ink2); font-size: var(--fs-sm); margin-top: var(--s1); }
-    .head__p { display: flex; align-items: center; gap: var(--s4); }
+    .head__p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); }
+    .head__acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+    .retirar { color: var(--terra-ink); }
+    .retiro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4);
+      padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--r); background: var(--linen); }
+    .retiro__t { flex: 1 1 320px; font-weight: 600; color: var(--ink); outline: none; }
+    .retiro__h { font-size: var(--fs-h3); outline: none; }
+    .retiro__p { margin-top: var(--s1); font-size: var(--fs-sm); font-weight: 400; color: var(--ink2); }
+    .retiro__a { display: flex; gap: var(--s2); }
     .price { font-family: var(--serif); font-size: 30px; font-weight: 500; color: var(--bronze); white-space: nowrap; }
     .price small { font-family: var(--font); font-size: var(--fs-xs); color: var(--ink3); font-weight: 500; }
 
@@ -426,6 +469,11 @@ export class PropertyDetailComponent implements OnInit {
   private readonly scan = inject(ScanService);
   readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly snack = inject(MatSnackBar);
+  private readonly i18n = inject(TranslocoService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly btnRetirar = viewChild<string, ElementRef<HTMLButtonElement>>('btnRetirar', { read: ElementRef });
 
   private readonly viewer = viewChild<ElementRef<HTMLElement>>('viewer');
   private readonly gal = viewChild<ElementRef<HTMLDivElement>>('gal');
@@ -441,6 +489,10 @@ export class PropertyDetailComponent implements OnInit {
 
   readonly property = signal<PropertyDetail | null>(null);
   readonly loading = signal(true);
+  /** Retirar el anuncio ("eliminar"): primero se confirma en línea. */
+  readonly confirmandoRetiro = signal(false);
+  /** Escribiendo el nuevo estado (retirar o volver a publicar). */
+  readonly cambiando = signal(false);
   /** Esta ficha, para volver a ella tras entrar (?volver=). */
   readonly aqui = computed(() => `/propiedad/${this.property()?.id ?? ''}`);
   readonly tab = signal<View>('fotos');
@@ -592,6 +644,7 @@ export class PropertyDetailComponent implements OnInit {
     this.photoIndex.set(0);
     this.room.set(null);
     this.mapBig.set(false);
+    this.confirmandoRetiro.set(false);
     window.scrollTo({ top: 0 });
 
     try {
@@ -629,5 +682,67 @@ export class PropertyDetailComponent implements OnInit {
 
   showMoreNearby(): void {
     this.nearbyShown.update((n) => n + 6);
+  }
+
+  // --- Retirar el anuncio ("eliminar") y volver a publicarlo ---
+
+  pedirRetiro(): void {
+    this.confirmandoRetiro.set(true);
+    this.enfocar(() => this.host.nativeElement.querySelector<HTMLElement>('[data-foco]'));
+  }
+
+  cancelarRetiro(): void {
+    this.confirmandoRetiro.set(false);
+    this.enfocar(() => this.btnRetirar()?.nativeElement);
+  }
+
+  /** El botón pulsado desaparece: el foco pasa al aviso de anuncio retirado. */
+  async retirar(): Promise<void> {
+    if (!(await this.cambiarEstado('inactiva', 'property.detail.retire.done'))) return;
+    this.confirmandoRetiro.set(false);
+    this.enfocar(() => this.host.nativeElement.querySelector<HTMLElement>('[data-foco]'));
+  }
+
+  /** El aviso desaparece: el foco vuelve a "Retirer l'annonce", que reaparece. */
+  async republicar(): Promise<void> {
+    if (!(await this.cambiarEstado('disponible', 'property.detail.retire.republished'))) return;
+    this.enfocar(() => this.btnRetirar()?.nativeElement);
+  }
+
+  /**
+   * Escribe el estado y lo refleja en la ficha. El acierto se anuncia con una
+   * notificación (su propia región viva); el fallo, con una urgente.
+   */
+  private async cambiarEstado(status: PropertyStatus, okKey: string): Promise<boolean> {
+    const p = this.property();
+    if (!p || this.cambiando()) return false;
+    this.cambiando.set(true);
+    try {
+      if (!(await this.svc.cambiarEstado(p.id, status))) {
+        this.falloEstado(null);
+        return false;
+      }
+      this.property.update((x) => (x && x.id === p.id ? { ...x, status } : x));
+      this.snack.open(this.i18n.translate(okKey));
+      return true;
+    } catch (e) {
+      this.falloEstado(e);
+      return false;
+    } finally {
+      this.cambiando.set(false);
+    }
+  }
+
+  private falloEstado(e: unknown): void {
+    const raw = e ? errorMessage(e, '') : '';
+    this.snack.open(raw || this.i18n.translate('common.genericError'), this.i18n.translate('common.close'), {
+      panelClass: 'snack--error',
+      politeness: 'assertive',
+      duration: 8000,
+    });
+  }
+
+  private enfocar(el: () => HTMLElement | null | undefined): void {
+    afterNextRender(() => el()?.focus(), { injector: this.injector });
   }
 }

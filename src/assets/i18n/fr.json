@@ -504,13 +504,23 @@
       "viewer": "Visionneuse de la propriété",
       "photoAltN": "Photo {{n}} sur {{total}}",
       "tourBadge": "Numérisée sur place",
-      "openTour": "Ouvrir la visite"
+      "openTour": "Ouvrir la visite",
+      "retire": {
+        "action": "Retirer l'annonce",
+        "confirm": "Retirer cette annonce ? Elle n'apparaîtra plus dans les recherches ni sur la carte. Rien n'est effacé : vous pourrez la remettre en ligne.",
+        "working": "Retrait…",
+        "doneTitle": "Annonce retirée",
+        "doneText": "Elle n'apparaît plus dans les recherches ni sur la carte. Vous pouvez la remettre en ligne à tout moment.",
+        "republish": "Remettre en ligne",
+        "done": "Annonce retirée.",
+        "republished": "Annonce remise en ligne."
+      }
     },
     "status": {
       "borrador": "Brouillon",
       "disponible": "Disponible",
       "alquilada": "Louée",
-      "inactiva": "Inactive"
+      "inactiva": "Retirée"
     },
     "model": {
       "badge": "Dimensions mesurées",
