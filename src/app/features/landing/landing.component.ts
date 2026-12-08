@@ -44,6 +44,10 @@ const SALAS = [
         <div class="wrap nav__in">
           <app-brand link="/" />
           <nav class="nav__links" [attr.aria-label]="t('nav.main')">
+            <!-- Públicas: se ven sin sesión. Van primero: en móvil la fila se
+                 desplaza en horizontal y estas dos quedan a la vista. -->
+            <a routerLink="/mapa">{{ t('nav.liveMap') }}</a>
+            <a routerLink="/quebec-city">{{ t('nav.properties') }}</a>
             <a href="#incluye">{{ t('landing.includes.nav') }}</a>
             <a href="#steps">{{ t('landing.steps.title') }}</a>
             <a href="#escaneo">{{ t('landing.scan.eyebrow') }}</a>
@@ -393,14 +397,19 @@ const SALAS = [
 
     /* — Pantallas medianas y grandes (móvil primero) — */
     @media (min-width: 760px) {
-      .nav__links { order: 0; width: auto; padding: 0; margin-inline: auto; }
-      .nav__end { margin-left: 0; }
       .bento { grid-template-columns: repeat(6, 1fr); }
       .cell--tour { grid-column: span 4; grid-row: span 2; min-height: 360px; }
       .cell--dims { grid-column: span 2; grid-row: span 2; }
       .cell--photo { grid-column: span 6; flex-direction: row; align-items: center; gap: 18px; }
       .cell--photo h3 { font-size: 22px; }
       .steps, .specs, .quotes { grid-template-columns: repeat(3, 1fr); }
+    }
+    /* Menú en una sola fila solo cuando cabe entero: en francés, con sus cinco
+       enlaces, hacen falta unos 1170px. Antes, marca y botón arriba y los
+       enlaces debajo, como en móvil (si no, la fila se partía en tres). */
+    @media (min-width: 1200px) {
+      .nav__links { order: 0; width: auto; padding: 0; margin-inline: auto; }
+      .nav__end { margin-left: 0; }
     }
     @media (min-width: 1040px) {
       .hero { grid-template-columns: 1fr 1.12fr; align-items: center; gap: 64px; padding-block: 56px 96px; }

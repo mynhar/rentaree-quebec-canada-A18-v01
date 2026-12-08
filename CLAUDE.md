@@ -558,6 +558,11 @@ The redesign replaced the earlier "Teal Trust Marketplace" system (Plus Jakarta 
 teal accent, dark mode); `design.md` and `tokens.css` from an even older system were deleted. What each
 screen became:
 - **Landing:** own CSS grid, bento "what a listing includes", reveal on scroll.
+  - Its top menu starts with the two public pages, "Carte vivante" and "Propriétés", then the page's section
+    anchors.
+  - On mobile the links form a second row that scrolls sideways, so those two come first and stay in view.
+  - It goes on one row only from 1200px, where the French labels fit. Below that it keeps the two-row layout:
+    between 760px and ~1170px a single row used to break into three.
 - **Auth:** Material forms with per-field errors.
 - **Listing (`quebec-city`):**
   - A dense toolbar: search, filter chips, sort, and a three-way view toggle.
